@@ -17,6 +17,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { QueryError } from "@/components/ui/query-error";
 import { PaymentMethodButtons } from "@/components/pos/payment-method-buttons";
+import {
+  planSplitPayments,
+  SplitPaymentEditor,
+  type SplitPaymentRow,
+} from "@/components/pos/split-payment-editor";
 import { CustomerPicker } from "@/components/pos/customer-picker";
 import type { Customer } from "@/hooks/use-customers";
 import { lookupGiftCard } from "@/hooks/use-gift-cards";
@@ -95,6 +100,11 @@ export function CheckoutPanel({
     : orderSnapshot;
   const [method, setMethod] = useState<PaymentMethodDto>("CASH");
   const [amountText, setAmountText] = useState("");
+  const [splitPayMode, setSplitPayMode] = useState(false);
+  const [splitRows, setSplitRows] = useState<SplitPaymentRow[]>([
+    { method: "CASH", amountText: "" },
+    { method: "UPI", amountText: "" },
+  ]);
   const [discountPercent, setDiscountPercent] = useState("0");
   const [tipAmount, setTipAmount] = useState("0");
   const [pointsToRedeem, setPointsToRedeem] = useState("0");
@@ -258,7 +268,19 @@ export function CheckoutPanel({
   const giftCardApplied = giftCardBalance !== null ? round2(Math.min(giftCardBalance, balance)) : 0;
   const remainingDue = round2(balance - giftCardApplied);
   const entered = parseMoney(amountText);
-  const plan = planPayment({ remaining: remainingDue, entered, method });
+  const singlePlan = planPayment({ remaining: remainingDue, entered, method });
+  const splitPlan = planSplitPayments(splitRows, remainingDue);
+  const plan = splitPayMode
+    ? {
+        valid: splitPlan.valid,
+        applied: splitPlan.applied,
+        change: splitPlan.change,
+        balanceAfter: splitPlan.balanceAfter,
+        partial: splitPlan.partial,
+        clamped: false,
+        tendered: undefined,
+      }
+    : singlePlan;
   const split = Math.max(1, Math.floor(Number(splitCount) || 1));
 
   const checkGiftCard = async () => {
@@ -278,15 +300,21 @@ export function CheckoutPanel({
   };
 
   // What the QR asks the guest to pay: the amount being recorded now.
-  const upiAmount = plan.valid ? plan.applied : remainingDue;
-  const upiVpa = posPayment?.upiVpa ?? settings?.restaurant.upiVpa;
+  const upiAmount = splitPayMode
+    ? splitPlan.upiRowAmount
+    : plan.valid
+      ? plan.applied
+      : remainingDue;
+  const upiVpa =
+    posPayment?.upiVpa ?? settings?.restaurant.upiVpa;
   const upiName =
     posPayment?.upiPayeeName ||
     posPayment?.name ||
     settings?.restaurant.upiPayeeName ||
     settings?.restaurant.name;
+  const upiEnabledForQr = splitPayMode ? splitPlan.upiRowAmount > 0 : method === "UPI";
   const upiUri =
-    method !== "UPI" || !upiVpa || !(upiAmount > 0)
+    !upiEnabledForQr || !upiVpa || !(upiAmount > 0)
       ? null
       : buildUpiUri({
           vpa: upiVpa,
@@ -378,8 +406,9 @@ export function CheckoutPanel({
       toast.error("Customer name and phone number (min 6 digits) are required for delivery billing");
       return;
     }
-    const payments =
-      plan.applied > 0
+    const payments = splitPayMode
+      ? splitPlan.payments
+      : plan.applied > 0
         ? [
             {
               method,
@@ -945,12 +974,33 @@ export function CheckoutPanel({
         <>
           {remainingDue > 0 && (
             <div className="flex flex-col gap-2">
-              <Label>Payment method</Label>
-              <PaymentMethodButtons methods={METHODS} value={method} onChange={setMethod} />
+              <div className="flex items-center justify-between gap-2">
+                <Label>Payment method</Label>
+                <button
+                  type="button"
+                  onClick={() => setSplitPayMode((v) => !v)}
+                  className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                >
+                  {splitPayMode ? "Single payment" : "+ Split payment (Cash + UPI)"}
+                </button>
+              </div>
+              {splitPayMode ? (
+                <SplitPaymentEditor
+                  rows={splitRows}
+                  onChange={setSplitRows}
+                  remainingDue={remainingDue}
+                  upiVpa={upiVpa}
+                  upiName={upiName}
+                  orderId={order.id}
+                  orderNumber={order.orderNumber}
+                />
+              ) : (
+                <PaymentMethodButtons methods={METHODS} value={method} onChange={setMethod} />
+              )}
             </div>
           )}
 
-          {remainingDue > 0 && (
+          {remainingDue > 0 && !splitPayMode && (
             <div className="flex flex-col gap-2">
               <Label htmlFor="amount">{method === "CASH" ? "Cash received" : "Amount to pay now"}</Label>
               <Input
@@ -982,7 +1032,7 @@ export function CheckoutPanel({
             </div>
           )}
 
-          {method === "UPI" && remainingDue > 0 && (
+          {method === "UPI" && !splitPayMode && remainingDue > 0 && (
             <div className="flex flex-col items-center gap-2 rounded-xl border border-border bg-white p-4">
               {upiUri ? (
                 <>

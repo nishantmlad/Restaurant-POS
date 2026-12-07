@@ -8,6 +8,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCheckoutOrder } from "@/hooks/use-orders";
 import { usePosPaymentInfo, useSettings } from "@/hooks/use-settings";
+import {
+  planSplitPayments,
+  SplitPaymentEditor,
+  type SplitPaymentRow,
+} from "@/components/pos/split-payment-editor";
 import { formatCurrency } from "@/lib/format";
 import { openReceiptPrint } from "@/lib/print";
 import { playPaymentReceived } from "@/lib/celebrate";
@@ -50,6 +55,11 @@ export function SettleOrderDialog({
 }: SettleOrderDialogProps) {
   const [method, setMethod] = useState<PaymentMethodDto>("CASH");
   const [tenderedStr, setTenderedStr] = useState<string>("");
+  const [splitPayMode, setSplitPayMode] = useState(false);
+  const [splitRows, setSplitRows] = useState<SplitPaymentRow[]>([
+    { method: "CASH", amountText: "" },
+    { method: "UPI", amountText: "" },
+  ]);
   const [printAfter, setPrintAfter] = useState(true);
   const [deliveryName, setDeliveryName] = useState("");
   const [deliveryPhone, setDeliveryPhone] = useState("");
@@ -73,6 +83,7 @@ export function SettleOrderDialog({
   const total = Number(order.totalAmount || 0);
   const tendered = parseFloat(tenderedStr) || total;
   const changeDue = Math.max(0, tendered - total);
+  const splitPlan = planSplitPayments(splitRows, total);
 
   const payeeVpa = posPayment?.upiVpa ?? settings?.restaurant.upiVpa;
   const payeeName =
@@ -103,7 +114,11 @@ export function SettleOrderDialog({
       return;
     }
     try {
-      await checkout.mutateAsync({
+      if (splitPayMode && !splitPlan.valid) {
+        toast.error(splitPlan.error || "Enter valid split payment amounts");
+        return;
+      }
+      const res = await checkout.mutateAsync({
         orderId: order.id,
         dto: {
           ...(isDelivery
@@ -112,26 +127,40 @@ export function SettleOrderDialog({
                 deliveryPhone: deliveryPhone.trim(),
               }
             : {}),
-          payments: [
-            {
-              method,
-              amount: total,
-              tendered: method === "CASH" ? Math.max(total, tendered) : undefined,
-            },
-          ],
+          payments: splitPayMode
+            ? splitPlan.payments
+            : [
+                {
+                  method,
+                  amount: total,
+                  tendered: method === "CASH" ? Math.max(total, tendered) : undefined,
+                },
+              ],
+          allowPartial: splitPayMode && splitPlan.partial ? true : undefined,
         },
       });
 
       playPaymentReceived();
-      toast.success(`Order #${order.orderNumber} settled successfully!`);
+      if (splitPayMode && !res.settlement.fullyPaid) {
+        toast.success(
+          `Part payment recorded — ${formatCurrency(res.settlement.balanceDue)} still due`,
+        );
+      } else {
+        toast.success(`Order #${order.orderNumber} settled successfully!`);
+      }
 
-      if (printAfter) {
+      if (printAfter && res.settlement.fullyPaid) {
         openReceiptPrint(order.id, branchId);
       }
 
       onOpenChange(false);
       setTenderedStr("");
       setMethod("CASH");
+      setSplitPayMode(false);
+      setSplitRows([
+        { method: "CASH", amountText: "" },
+        { method: "UPI", amountText: "" },
+      ]);
       onSettled?.();
     } catch (err: any) {
       toast.error(err?.message || "Failed to settle order");
@@ -182,33 +211,54 @@ export function SettleOrderDialog({
 
           {/* Method selector */}
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-muted-foreground">Payment Method</Label>
-            <div className="grid grid-cols-4 gap-2">
-              {METHODS.map((m) => {
-                const Icon = m.icon;
-                const active = method === m.key;
-                return (
-                  <button
-                    key={m.key}
-                    type="button"
-                    onClick={() => setMethod(m.key)}
-                    className={cn(
-                      "flex flex-col items-center justify-center gap-1.5 rounded-xl border p-2.5 text-xs font-bold transition-all",
-                      active
-                        ? "border-primary bg-primary/10 text-primary shadow-xs"
-                        : "border-border bg-card text-muted-foreground hover:bg-secondary/50",
-                    )}
-                  >
-                    <Icon className="h-4 w-4" />
-                    <span>{m.label}</span>
-                  </button>
-                );
-              })}
+            <div className="flex items-center justify-between gap-2">
+              <Label className="text-xs font-semibold text-muted-foreground">Payment Method</Label>
+              <button
+                type="button"
+                onClick={() => setSplitPayMode((v) => !v)}
+                className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+              >
+                {splitPayMode ? "Single payment" : "+ Split payment (Cash + UPI)"}
+              </button>
             </div>
+            {splitPayMode ? (
+              <SplitPaymentEditor
+                rows={splitRows}
+                onChange={setSplitRows}
+                remainingDue={total}
+                upiVpa={payeeVpa}
+                upiName={payeeName}
+                orderId={order.id}
+                orderNumber={order.orderNumber}
+              />
+            ) : (
+              <div className="grid grid-cols-4 gap-2">
+                {METHODS.map((m) => {
+                  const Icon = m.icon;
+                  const active = method === m.key;
+                  return (
+                    <button
+                      key={m.key}
+                      type="button"
+                      onClick={() => setMethod(m.key)}
+                      className={cn(
+                        "flex flex-col items-center justify-center gap-1.5 rounded-xl border p-2.5 text-xs font-bold transition-all",
+                        active
+                          ? "border-primary bg-primary/10 text-primary shadow-xs"
+                          : "border-border bg-card text-muted-foreground hover:bg-secondary/50",
+                      )}
+                    >
+                      <Icon className="h-4 w-4" />
+                      <span>{m.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Cash details */}
-          {method === "CASH" && (
+          {method === "CASH" && !splitPayMode && (
             <div className="rounded-xl border border-border/80 bg-secondary/15 p-3 space-y-3">
               <div className="flex items-center justify-between">
                 <Label htmlFor="tendered-input" className="text-xs font-medium">Cash Tendered</Label>
@@ -233,7 +283,7 @@ export function SettleOrderDialog({
           )}
 
           {/* UPI QR Display */}
-          {method === "UPI" && (
+          {method === "UPI" && !splitPayMode && (
             <div className="flex flex-col items-center justify-center rounded-xl border border-border/80 bg-secondary/15 p-4 text-center">
               {upiUri ? (
                 <>
@@ -257,7 +307,7 @@ export function SettleOrderDialog({
           )}
 
           {/* Card / Other notice */}
-          {(method === "CARD" || method === "OTHER") && (
+          {(method === "CARD" || method === "OTHER") && !splitPayMode && (
             <div className="rounded-xl border border-border/80 bg-secondary/15 p-3 text-center text-xs text-muted-foreground">
               Collect {formatCurrency(total)} via Card POS Terminal / Payment machine, then tap Confirm.
             </div>
@@ -288,11 +338,15 @@ export function SettleOrderDialog({
           <Button
             type="button"
             onClick={handleSettle}
-            disabled={checkout.isPending || deliveryMissing}
+            disabled={checkout.isPending || deliveryMissing || (splitPayMode && !splitPlan.valid)}
             className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
           >
             <CheckCircle2 className="h-4 w-4 mr-1.5" />
-            {checkout.isPending ? "Settling…" : `Confirm Payment (${formatCurrency(total)})`}
+            {checkout.isPending
+              ? "Settling…"
+              : splitPayMode && splitPlan.partial
+                ? `Record Part Payment (${formatCurrency(splitPlan.applied)})`
+                : `Confirm Payment (${formatCurrency(total)})`}
           </Button>
         </DialogFooter>
       </DialogContent>

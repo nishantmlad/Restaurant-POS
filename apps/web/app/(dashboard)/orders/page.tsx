@@ -1,6 +1,7 @@
 "use client";
 
 import { formatTokenLabel } from "@nodedr-restaurant/types";
+import Link from "next/link";
 import {
   AlertCircle,
   ArrowRight,
@@ -60,6 +61,7 @@ const TABS: { key: OrderTab; label: string; icon: typeof Clock }[] = [
   { key: "pending", label: "Needs Action", icon: AlertCircle },
   { key: "active", label: "Active Orders", icon: ChefHat },
   { key: "history", label: "Order History", icon: Receipt },
+  { key: "all", label: "All Orders", icon: List },
 ];
 
 const FILTERS: {
@@ -108,6 +110,7 @@ export default function OrdersPage() {
   const { data: pendingOrders, isLoading: loadingPending } = useManagedOrders(branchId, "pending");
   const { data: activeOrders, isLoading: loadingActive } = useManagedOrders(branchId, "active");
   const { data: historyOrders, isLoading: loadingHistory } = useManagedOrders(branchId, "history");
+  const { data: allOrders } = useManagedOrders(branchId, "all");
 
   const { data: currentOrders, isLoading } = useManagedOrders(
     branchId,
@@ -119,6 +122,7 @@ export default function OrdersPage() {
   const pendingCount = pendingOrders?.length ?? 0;
   const activeCount = activeOrders?.length ?? 0;
   const historyCount = historyOrders?.length ?? 0;
+  const allCount = allOrders?.length ?? 0;
 
   // Total sales volume from completed history
   const totalVolume = useMemo(() => {
@@ -421,7 +425,9 @@ export default function OrdersPage() {
                 ? pendingCount
                 : t.key === "active"
                   ? activeCount
-                  : historyCount;
+                  : t.key === "history"
+                    ? historyCount
+                    : allCount;
             const active = tab === t.key;
             return (
               <button
@@ -787,9 +793,13 @@ function OrderCard({
                 Token {formatTokenLabel((order as any).dailyToken, order.orderNumber)}
               </Badge>
             )}
-            <span className="text-base font-black tracking-tight text-foreground">
+            <Link
+              href={`/orders/${order.id}`}
+              className="text-base font-black tracking-tight text-foreground hover:text-primary hover:underline"
+              title="Open full order history"
+            >
               #{order.orderNumber}
-            </span>
+            </Link>
             {order.table && (
               <Badge variant="outline" className="border-primary/30 text-primary font-bold text-[11px]">
                 <Utensils className="h-2.5 w-2.5 mr-1" />
@@ -903,16 +913,13 @@ function OrderCard({
                 </Button>
               )}
 
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => openEntity("Order", order.id)}
-                className="flex-1 text-xs h-9 font-medium"
+              <Link
+                href={`/orders/${order.id}`}
+                className="inline-flex flex-1 items-center justify-center rounded-md border border-input bg-background px-3 text-xs h-9 font-medium hover:bg-accent hover:text-accent-foreground"
               >
                 <Eye className="h-3.5 w-3.5 mr-1.5" />
                 View Details
-              </Button>
+              </Link>
 
               {branchId && (
                 <Button
@@ -994,11 +1001,10 @@ function OrderRow({
         {initials || <User className="h-4 w-4" />}
       </div>
 
-      {/* Order Info button */}
-      <button
-        type="button"
-        onClick={() => openEntity("Order", order.id)}
-        className="flex flex-1 items-start justify-between gap-4 text-left min-w-0"
+      {/* Order Info link */}
+      <Link
+        href={`/orders/${order.id}`}
+        className="flex flex-1 items-start justify-between gap-4 text-left min-w-0 hover:opacity-85"
       >
         <div className="flex flex-col gap-1 min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -1034,7 +1040,7 @@ function OrderRow({
             <Clock className="h-3 w-3" /> {timeAgo(order.createdAt)}
           </span>
         </div>
-      </button>
+      </Link>
 
       {/* Quick Actions */}
       <div className="flex items-center gap-1.5 shrink-0">
@@ -1068,16 +1074,13 @@ function OrderRow({
             <Printer className="h-4 w-4" />
           </Button>
         )}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8 text-muted-foreground hover:text-foreground"
-          title="View Details"
-          onClick={() => openEntity("Order", order.id)}
+        <Link
+          href={`/orders/${order.id}`}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+          title="View Full Order History"
         >
           <ArrowRight className="h-4 w-4" />
-        </Button>
+        </Link>
       </div>
     </div>
   );

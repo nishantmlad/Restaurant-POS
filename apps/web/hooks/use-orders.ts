@@ -153,6 +153,7 @@ export type AcceptanceStatus = "NOT_REQUIRED" | "PENDING" | "ACCEPTED" | "REJECT
 export interface OrderDetail {
   id: string;
   orderNumber: string;
+  dailyToken?: number | null;
   type: string;
   status: string;
   channel: OrderChannel;
@@ -191,9 +192,14 @@ export interface OrderDetail {
   }[];
   kots: {
     id: string;
+    ticketNumber?: string;
     status: KotStatusDto;
     printedCount: number;
     rejectReason: string | null;
+    acceptedAt?: string | null;
+    readyAt?: string | null;
+    servedAt?: string | null;
+    station?: { id: string; name: string } | null;
     items: { orderItemId: string; status: string }[];
   }[];
   cancelSource: "STAFF" | "CUSTOMER" | "KITCHEN_REJECTED" | "ONLINE_DECLINED" | null;
@@ -208,7 +214,22 @@ export interface OrderDetail {
     amount: string;
     tendered: string | null;
     changeGiven: string | null;
+    reference?: string | null;
     createdAt: string;
+  }[];
+  refunds?: {
+    id: string;
+    amount: string;
+    reason: string;
+    method?: string;
+    createdAt: string;
+  }[];
+  auditLogs?: {
+    id: string;
+    action: string;
+    metadata?: Record<string, unknown> | null;
+    createdAt: string;
+    user?: { id: string; name: string } | null;
   }[];
 }
 
@@ -245,7 +266,7 @@ export interface ManagedOrder {
   }[];
 }
 
-export type OrderTab = "pending" | "active" | "history";
+export type OrderTab = "all" | "pending" | "active" | "history";
 
 export function useManagedOrders(
   branchId: string | null,

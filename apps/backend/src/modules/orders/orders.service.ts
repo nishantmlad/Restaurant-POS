@@ -87,12 +87,22 @@ export class OrdersService {
         driver: { select: { id: true, name: true } },
         deliveryZone: { select: { id: true, name: true } },
         items: { include: { modifiers: true, menuItem: true } },
-        kots: { include: { items: true, station: true } },
-        payments: true,
+        kots: {
+          include: { items: true, station: true },
+          orderBy: { createdAt: 'asc' },
+        },
+        payments: { orderBy: { createdAt: 'asc' } },
+        refunds: { orderBy: { createdAt: 'asc' } },
       },
     });
     if (!order) throw new NotFoundException('Order not found');
-    return order;
+    const auditLogs = await this.prisma.auditLog.findMany({
+      where: { entity: 'Order', entityId: id },
+      include: { user: { select: { id: true, name: true } } },
+      orderBy: { createdAt: 'asc' },
+      take: 100,
+    });
+    return { ...order, auditLogs };
   }
 
   async printerProfile(branchId: string) {
@@ -697,27 +707,29 @@ export class OrdersService {
   async listForManagement(
     branchId: string,
     filters: {
-      tab?: 'pending' | 'active' | 'history';
+      tab?: 'pending' | 'active' | 'history' | 'all';
       channel?: 'STAFF' | 'ONLINE';
       type?: string;
     },
   ) {
     const tab = filters.tab ?? 'active';
     const statusWhere: Prisma.OrderWhereInput =
-      tab === 'pending'
-        ? { status: 'OPEN', acceptance: 'PENDING' }
-        : tab === 'active'
-          ? {
-              status: { in: ['OPEN', 'BILLED'] },
-              acceptance: { not: 'PENDING' },
-            }
-          : {
-              OR: [
-                { status: { in: ['PAID', 'CANCELLED'] } },
-                { acceptance: 'REJECTED' },
-              ],
-              createdAt: { gte: new Date(Date.now() - 7 * 86_400_000) },
-            };
+      tab === 'all'
+        ? {}
+        : tab === 'pending'
+          ? { status: 'OPEN', acceptance: 'PENDING' }
+          : tab === 'active'
+            ? {
+                status: { in: ['OPEN', 'BILLED'] },
+                acceptance: { not: 'PENDING' },
+              }
+            : {
+                OR: [
+                  { status: { in: ['PAID', 'CANCELLED'] } },
+                  { acceptance: 'REJECTED' },
+                ],
+                createdAt: { gte: new Date(Date.now() - 7 * 86_400_000) },
+              };
     return this.prisma.order.findMany({
       where: {
         branchId,

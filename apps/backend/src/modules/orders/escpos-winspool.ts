@@ -122,7 +122,7 @@ Add-Type -AssemblyName System.Printing
     const encoded = Buffer.from(script, 'utf16le').toString('base64');
     const { stdout } = await execFileAsync(
       'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
+      ['-NoProfile', '-NonInteractive', '-OutputFormat', 'Text', '-EncodedCommand', encoded],
       { timeout: 5000 },
     );
     const trimmed = stdout.trim();
@@ -440,7 +440,7 @@ export async function sendViaWindowsSpooler(
     );
     await execFileAsync(
       'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
+      ['-NoProfile', '-NonInteractive', '-OutputFormat', 'Text', '-EncodedCommand', encoded],
       {
         timeout: 12000,
         env: {
@@ -451,11 +451,19 @@ export async function sendViaWindowsSpooler(
       },
     );
   } catch (err: any) {
-    const stderr = String(err?.stderr ?? '').trim();
-    const cleanLine = stderr
-      .split(/\r?\n/)
-      .find((l) => /Printer '.*' could not print|OpenPrinter failed|StartDocPrinter failed|WritePrinter failed/i.test(l));
-    throw new Error(cleanLine?.trim() || err?.message || 'Windows spooler print failed');
+    const rawStderr = String(err?.stderr ?? '')
+      .replace(/<[^>]+>/g, '')
+      .replace(/_x000D__x000A_/g, '\n')
+      .replace(/\r?\n+/g, ' ')
+      .trim();
+    const match = rawStderr.match(
+      /(Printer '[^']+' could not print[^.]*\.(?:\s*Check [^.]+\.)?|OpenPrinter failed[^.]*|StartDocPrinter failed[^.]*|WritePrinter failed[^.]*)/i,
+    );
+    const cleanMsg =
+      match?.[1]?.trim() ||
+      (rawStderr && !rawStderr.includes('Objs Version') ? rawStderr : '') ||
+      'Thermal printer is not responding. Check power, paper, and USB/Bluetooth connection.';
+    throw new Error(cleanMsg);
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }

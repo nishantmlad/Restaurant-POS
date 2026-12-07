@@ -2,6 +2,7 @@
 
 import { resolveDeliveryTrackingStage } from "@nodedr-restaurant/types";
 import { Check, CheckCircle2, Copy, ExternalLink, MessageCircle, Pencil, Phone, Printer, X } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { StatusNote, useNoteToast } from "@/components/ui/status-note";
 import { Badge } from "@/components/ui/badge";
@@ -76,9 +77,18 @@ export function OrderDetailDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+          <DialogTitle className="flex flex-wrap items-center gap-2 pr-6">
             {order ? `Order #${order.orderNumber}` : "Order details"}
             {order && <ChannelBadge channel={order.channel} />}
+            {order && (
+              <Link
+                href={`/orders/${order.id}`}
+                onClick={() => onOpenChange(false)}
+                className="ml-auto inline-flex items-center gap-1 rounded-md border border-border px-2 py-0.5 text-xs font-medium text-primary hover:bg-secondary"
+              >
+                Full History <ExternalLink className="h-3 w-3" />
+              </Link>
+            )}
           </DialogTitle>
         </DialogHeader>
         <StatusNote note={note} onClear={clearNote} />
