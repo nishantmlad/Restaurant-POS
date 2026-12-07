@@ -14,7 +14,10 @@
 // note) and are never recomputed here.
 
 import { qrSvg } from '../verifactu/verifactu.qr';
-import type { ReceiptVerifactu } from './escpos-receipt';
+import {
+  formatPaymentStatusLines,
+  type ReceiptVerifactu,
+} from './escpos-receipt';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { uploadsDir } from '../../common/upload/image-upload.config';
@@ -90,11 +93,16 @@ function resolveLogoDataUri(logoUrl?: string | null): string | null {
 interface ReceiptOrder {
   /** Spain VERI*FACTU invoice QR, printed on a paid receipt. */
   verifactu?: ReceiptVerifactu | null;
+  /** Public delivery tracking URL, printed as a QR code on DELIVERY receipts. */
+  trackingUrl?: string | null;
   orderNumber: string;
   type: string;
   createdAt: Date;
   table: { label: string } | null;
   customer: { name: string; phone: string | null } | null;
+  deliveryAddress?: string | null;
+  deliveryPincode?: string | null;
+  deliveryPhone?: string | null;
   subtotal: number;
   discountAmount: number;
   taxAmount: number;
@@ -417,7 +425,18 @@ export function buildReceiptHtml({
       ${esc(dateStr)}<br>
       Order: #${esc(order.orderNumber)} · ${esc(order.type.replace('_', ' '))}
       ${order.table ? `<br>Table: ${esc(order.table.label)}` : ''}
-      ${order.customer && showCustomer ? `<br>Guest: ${esc(order.customer.name)}${order.customer.phone && showPhone ? ` · ${esc(order.customer.phone)}` : ''}` : ''}
+      ${(() => {
+        const isDelivery = order.type === 'DELIVERY';
+        const showCust = showCustomer || isDelivery;
+        const custName = order.customer?.name || null;
+        const custPhone = order.deliveryPhone || order.customer?.phone || null;
+        const fullAddr = [order.deliveryAddress, order.deliveryPincode].filter(Boolean).join(', ');
+        if (!showCust) return '';
+        if (isDelivery) {
+          return `${custName ? `<br>Customer: ${esc(custName)}` : ''}${custPhone ? `<br>Phone: ${esc(custPhone)}` : ''}${fullAddr ? `<br>Address: ${esc(fullAddr)}` : ''}`;
+        }
+        return `${custName ? `<br>Guest: ${esc(custName)}${custPhone && showPhone ? ` · ${esc(custPhone)}` : ''}` : ''}${fullAddr ? `<br>Address: ${esc(fullAddr)}` : ''}`;
+      })()}
     </p>
     <hr class="rule">
     <table>
@@ -431,6 +450,13 @@ export function buildReceiptHtml({
       ${totalRows.map(([l, v]) => `<tr><td>${esc(l)}</td><td class="num">${esc(v)}</td></tr>`).join('')}
       <tr class="grand"><td>${order.isProvisional ? 'TOTAL DUE' : 'GRAND TOTAL'}</td><td class="num">${money(order.totalAmount)}</td></tr>
     </table>
+    ${(() => {
+      if (order.type !== 'DELIVERY') return '';
+      const ps = formatPaymentStatusLines(order);
+      return ps
+        ? `<hr class="rule"><p class="center" style="font-weight:900;font-size:15px;margin:4px 0;letter-spacing:0.3px;">${esc(ps.label)}</p>`
+        : '';
+    })()}
     ${
       paymentRows.length > 0
         ? `<hr class="rule"><table class="totals">${paymentRows.join('')}</table>`
@@ -440,6 +466,11 @@ export function buildReceiptHtml({
     ${
       order.verifactu && !order.isProvisional
         ? `<hr class="rule"><div class="vf"><strong>Factura simplificada ${esc(order.verifactu.invoiceNumber)}</strong><div>${esc(order.verifactu.heading)}</div>${qrSvg(order.verifactu.url, '35mm')}<div>${esc(order.verifactu.legend)}</div><strong>${esc(order.verifactu.short)}</strong></div>`
+        : ''
+    }
+    ${
+      order.type === 'DELIVERY' && order.trackingUrl
+        ? `<hr class="rule"><div class="vf"><strong>Track your delivery</strong>${qrSvg(order.trackingUrl, '28mm')}<div>Scan to view live order status</div></div>`
         : ''
     }
     <hr class="rule">
@@ -689,7 +720,9 @@ function buildSheetInvoiceHtml({
   /* Customer Details Subheader */
   .guest-strip {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
+    gap: 4px 12px;
     padding: ${isSmallSheet ? '3px 0' : '6px 0'};
     border-bottom: 1px solid #000;
     font-size: ${isA7 ? '8px' : isSmallSheet ? '9.5px' : '11.5px'};
@@ -830,21 +863,33 @@ function buildSheetInvoiceHtml({
           <tr><td class="meta-label">Date &amp; Time:</td><td class="meta-val">${esc(dateStr)}</td></tr>
           <tr><td class="meta-label">Order Type:</td><td class="meta-val">${esc(order.type.replace('_', ' '))}</td></tr>
           ${order.table ? `<tr><td class="meta-label">Table:</td><td class="meta-val">${esc(order.table.label)}</td></tr>` : ''}
+          ${(() => {
+            if (order.type !== 'DELIVERY') return '';
+            const ps = formatPaymentStatusLines(order);
+            return ps
+              ? `<tr><td class="meta-label">Payment Status:</td><td class="meta-val"><strong>${esc(ps.label)}</strong></td></tr>`
+              : '';
+          })()}
           ${showPaymentDetails ? `<tr><td class="meta-label">Payment:</td><td class="meta-val">${esc(paymentModes)}</td></tr>` : ''}
         </table>
       </div>
     </div>
 
     <!-- Customer details bar -->
-    ${
-      showCustomer && order.customer
-        ? `<div class="guest-strip">
-            <div><strong>Guest:</strong> ${esc(order.customer.name)}</div>
-            ${order.customer.phone && showPhone ? `<div><strong>Phone:</strong> ${esc(order.customer.phone)}</div>` : ''}
+    ${(() => {
+      const isDelivery = order.type === 'DELIVERY';
+      const showCust = showCustomer || isDelivery;
+      const custName = order.customer?.name || null;
+      const custPhone = order.deliveryPhone || order.customer?.phone || null;
+      const fullAddr = [order.deliveryAddress, order.deliveryPincode].filter(Boolean).join(', ');
+      if (!showCust || (!custName && !custPhone && !fullAddr)) return '';
+      return `<div class="guest-strip">
+            ${custName ? `<div><strong>${isDelivery ? 'Customer' : 'Guest'}:</strong> ${esc(custName)}</div>` : ''}
+            ${custPhone && (showPhone || isDelivery) ? `<div><strong>Phone:</strong> ${esc(custPhone)}</div>` : ''}
+            ${fullAddr ? `<div style="flex-basis: 100%;"><strong>Delivery Address:</strong> ${esc(fullAddr)}</div>` : ''}
             <div><strong>Status:</strong> ${order.isProvisional ? 'Payment Pending' : 'Paid in Full'}</div>
-          </div>`
-        : ''
-    }
+          </div>`;
+    })()}
 
     <!-- Items Table -->
     <table class="items-table">
@@ -883,6 +928,11 @@ function buildSheetInvoiceHtml({
         ${
           order.verifactu && !order.isProvisional
             ? `<div class="vf"><strong>Factura simplificada ${esc(order.verifactu.invoiceNumber)}</strong>${qrSvg(order.verifactu.url, '28mm')}</div>`
+            : ''
+        }
+        ${
+          order.type === 'DELIVERY' && order.trackingUrl
+            ? `<div class="vf"><strong>Track your delivery</strong>${qrSvg(order.trackingUrl, '24mm')}<div>Scan to view live order status</div></div>`
             : ''
         }
       </div>

@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 
 export type PosOrderType = "DINE_IN" | "TAKEAWAY" | "DELIVERY";
 export interface DeliveryDetails {
+  name: string;
   address: string;
   pincode: string;
   phone: string;
@@ -86,7 +87,10 @@ export function CartPanel({
 
   const deliveryReady =
     orderType !== "DELIVERY" ||
-    (delivery.address.trim().length >= 5 && delivery.pincode.trim().length >= 3 && delivery.phone.trim().length >= 6);
+    (delivery.name.trim().length >= 1 &&
+      delivery.address.trim().length >= 5 &&
+      delivery.pincode.trim().length >= 3 &&
+      delivery.phone.trim().length >= 6);
   const canSubmit =
     lines.length > 0 && (orderType !== "DINE_IN" || !!tableId) && deliveryReady && !isSubmitting && !checkingTable;
 
@@ -172,24 +176,34 @@ export function CartPanel({
       {orderType === "DELIVERY" && (
         <div className="flex flex-col gap-2">
           <Input
-            placeholder="Delivery address"
+            placeholder="Customer name *"
+            value={delivery.name}
+            onChange={(e) => onDeliveryChange({ ...delivery, name: e.target.value })}
+          />
+          <Input
+            placeholder="Delivery address *"
             value={delivery.address}
             onChange={(e) => onDeliveryChange({ ...delivery, address: e.target.value })}
           />
           <div className="grid grid-cols-2 gap-2">
             <Input
-              placeholder="Pincode"
+              placeholder="Pincode *"
               inputMode="numeric"
               value={delivery.pincode}
               onChange={(e) => onDeliveryChange({ ...delivery, pincode: e.target.value })}
             />
             <Input
-              placeholder="Phone"
+              placeholder="Phone *"
               inputMode="tel"
               value={delivery.phone}
               onChange={(e) => onDeliveryChange({ ...delivery, phone: e.target.value })}
             />
           </div>
+          {!deliveryReady && lines.length > 0 && (
+            <p className="text-[11px] text-amber-600 dark:text-amber-400">
+              Customer name, delivery address (min 5 chars), pincode, and phone (min 6 digits) are required for delivery bills.
+            </p>
+          )}
         </div>
       )}
 

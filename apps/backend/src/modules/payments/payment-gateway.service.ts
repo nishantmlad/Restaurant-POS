@@ -83,16 +83,37 @@ export class PaymentGatewayService {
   getRawConfig(): PaymentGatewayConfig {
     if (this.configCache) return this.configCache;
     const file = this.getConfigPath();
+    let fileConfig: Partial<PaymentGatewayConfig> = {};
     if (existsSync(file)) {
       try {
-        const raw = JSON.parse(readFileSync(file, 'utf8'));
-        this.configCache = { ...DEFAULT_CONFIG, ...raw };
-        return this.configCache!;
+        fileConfig = JSON.parse(readFileSync(file, 'utf8'));
       } catch (err) {
         this.logger.error('Failed to read payment-gateway.json:', err);
       }
     }
-    this.configCache = { ...DEFAULT_CONFIG };
+
+    const envKeyId = (process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID)?.trim();
+    const envKeySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
+    const envWebhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET?.trim();
+
+    // Priority: Settings menu (payment-gateway.json) takes precedence; falls back to environment variables
+    const keyId = fileConfig.keyId?.trim() || envKeyId || '';
+    const keySecret = fileConfig.keySecret?.trim() || envKeySecret || '';
+    const webhookSecret = fileConfig.webhookSecret?.trim() || envWebhookSecret || '';
+    const enabled = fileConfig.enabled !== undefined ? fileConfig.enabled : Boolean(keyId && keySecret);
+    const testMode = fileConfig.testMode !== undefined ? fileConfig.testMode : keyId.startsWith('rzp_test_');
+    const autoVerifyKiosk = fileConfig.autoVerifyKiosk !== undefined ? fileConfig.autoVerifyKiosk : true;
+
+    this.configCache = {
+      ...DEFAULT_CONFIG,
+      ...fileConfig,
+      keyId,
+      keySecret,
+      webhookSecret,
+      enabled,
+      testMode,
+      autoVerifyKiosk,
+    };
     return this.configCache;
   }
 
@@ -263,7 +284,70 @@ export class PaymentGatewayService {
       expiresAt,
       isTestMode: config.testMode,
       gatewayEnabled: config.enabled,
+      keyId: config.keyId,
+      razorpayOrderId,
+      restaurantName: params.restaurantName,
     };
+  }
+
+  async verifyKioskPayment(
+    paymentId: string,
+    verification: {
+      razorpayPaymentId: string;
+      razorpayOrderId?: string;
+      razorpaySignature?: string;
+    },
+  ) {
+    const session = this.pendingPayments.get(paymentId);
+    if (!session) {
+      throw new NotFoundException('Payment session not found or expired');
+    }
+
+    if (session.status === 'PAID') {
+      return {
+        status: 'PAID',
+        orderNumber: session.orderNumber,
+        confirmation: session.confirmation,
+      };
+    }
+
+    const config = this.getRawConfig();
+
+    // Verify signature if signature and secret are available
+    if (verification.razorpaySignature && config.keySecret) {
+      const orderIdToVerify = verification.razorpayOrderId || session.razorpayOrderId;
+      if (orderIdToVerify) {
+        const text = `${orderIdToVerify}|${verification.razorpayPaymentId}`;
+        const generated = createHmac('sha256', config.keySecret)
+          .update(text)
+          .digest('hex');
+
+        if (generated !== verification.razorpaySignature) {
+          this.logger.error(`Razorpay signature mismatch for payment ${paymentId}`);
+          throw new BadRequestException('Payment verification failed: invalid signature');
+        }
+      }
+    }
+
+    // Verify with Razorpay API if client is available
+    const rzp = this.getRazorpayClient();
+    if (rzp && verification.razorpayPaymentId) {
+      try {
+        const paymentDetails = await rzp.payments.fetch(verification.razorpayPaymentId);
+        if (paymentDetails && (paymentDetails as any).status === 'failed') {
+          throw new BadRequestException('Payment status is marked as failed by bank');
+        }
+      } catch (err: any) {
+        if (err instanceof BadRequestException) throw err;
+        this.logger.warn('Razorpay payment fetch check encountered error (proceeding with verification):', err);
+      }
+    }
+
+    return this.markPaymentVerified(
+      paymentId,
+      'RAZORPAY_CHECKOUT',
+      verification.razorpayPaymentId,
+    );
   }
 
   async getPaymentStatus(paymentId: string) {

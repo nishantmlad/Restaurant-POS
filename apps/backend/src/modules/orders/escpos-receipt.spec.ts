@@ -385,3 +385,140 @@ describe('test slip', () => {
     expect(text).toContain('áéíóú ñ ü ¿? ¡! € £');
   });
 });
+
+describe('delivery thermal receipt', () => {
+  it('prints customer name, phone, and delivery address on ESC/POS bills', () => {
+    const jobResult = buildReceiptEscPosJob({
+      restaurantName: 'Casa Ñandú',
+      currency: 'INR',
+      branch,
+      order: {
+        ...order,
+        type: 'DELIVERY',
+        table: null,
+        customer: { name: 'Riya Patel', phone: '9876543210' },
+        deliveryAddress: '101 Ring Road, Vesu',
+        deliveryPincode: '395007',
+        deliveryPhone: '9876543210',
+      },
+      profile: resolveProfile({ paperWidthMm: 80 }),
+      ...fmt,
+    });
+    const { text } = readJob(jobResult.buffer);
+    expect(text).toContain('Customer: Riya Patel');
+    expect(text).toContain('Phone: 9876543210');
+    expect(text).toContain('Address: 101 Ring Road, Vesu, 395007');
+  });
+
+  it('prints a Track your delivery QR code on DELIVERY bills and omits it on non-delivery bills', () => {
+    const trackingUrl = 'https://pos.example.com/track/ord-123';
+    const deliveryJob = buildReceiptEscPosJob({
+      restaurantName: 'Casa Ñandú',
+      currency: 'INR',
+      branch,
+      order: {
+        ...order,
+        type: 'DELIVERY',
+        table: null,
+        trackingUrl,
+      },
+      profile: resolveProfile({ paperWidthMm: 80 }),
+      ...fmt,
+    });
+    const { text } = readJob(deliveryJob.buffer);
+    expect(text).toContain('Track your delivery');
+    expect(text).toContain('Scan to view live order status');
+    expect(deliveryJob.buffer.includes(Buffer.from(trackingUrl, 'utf8'))).toBe(true);
+
+    const dineInJob = buildReceiptEscPosJob({
+      restaurantName: 'Casa Ñandú',
+      currency: 'INR',
+      branch,
+      order: {
+        ...order,
+        type: 'DINE_IN',
+        trackingUrl,
+      },
+      profile: resolveProfile({ paperWidthMm: 80 }),
+      ...fmt,
+    });
+    expect(readJob(dineInJob.buffer).text).not.toContain('Track your delivery');
+  });
+
+  it('prints UNPAID - PAY AT COUNTER for unpaid Kiosk bills and PAID (method) for paid bills', () => {
+    const unpaidKioskJob = buildReceiptEscPosJob({
+      restaurantName: 'Casa Ñandú',
+      currency: 'INR',
+      branch,
+      order: {
+        ...order,
+        type: 'KIOSK',
+        table: null,
+        isProvisional: true,
+        payments: [],
+        amountPaid: 0,
+        balanceDue: 740,
+      },
+      profile: resolveProfile({ paperWidthMm: 80 }),
+      ...fmt,
+    });
+    const unpaidText = readJob(unpaidKioskJob.buffer).text;
+    expect(unpaidText).toContain('PAYMENT STATUS');
+    expect(unpaidText).toContain('UNPAID - PAY AT COUNTER');
+
+    const paidJob = buildReceiptEscPosJob({
+      restaurantName: 'Casa Ñandú',
+      currency: 'INR',
+      branch,
+      order: {
+        ...order,
+        type: 'KIOSK',
+        table: null,
+        isProvisional: false,
+        payments: [{ method: 'UPI', amount: 740 }],
+        amountPaid: 740,
+        balanceDue: 0,
+      },
+      profile: resolveProfile({ paperWidthMm: 80 }),
+      ...fmt,
+    });
+    expect(readJob(paidJob.buffer).text).toContain('PAID (UPI)');
+
+    const dineInJob = buildReceiptEscPosJob({
+      restaurantName: 'Casa Ñandú',
+      currency: 'INR',
+      branch,
+      order: {
+        ...order,
+        type: 'DINE_IN',
+        isProvisional: true,
+        payments: [],
+        amountPaid: 0,
+        balanceDue: 740,
+      },
+      profile: resolveProfile({ paperWidthMm: 80 }),
+      ...fmt,
+    });
+    expect(readJob(dineInJob.buffer).text).not.toContain('PAYMENT STATUS');
+
+    const unpaidDeliveryJob = buildReceiptEscPosJob({
+      restaurantName: 'Casa Ñandú',
+      currency: 'INR',
+      branch,
+      order: {
+        ...order,
+        type: 'DELIVERY',
+        table: null,
+        isProvisional: true,
+        payments: [],
+        amountPaid: 0,
+        balanceDue: 740,
+      },
+      profile: resolveProfile({ paperWidthMm: 80 }),
+      ...fmt,
+    });
+    expect(readJob(unpaidDeliveryJob.buffer).text).toContain(
+      'CASH ON DELIVERY (COD)',
+    );
+  });
+});

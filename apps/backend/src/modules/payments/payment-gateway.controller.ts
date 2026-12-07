@@ -100,6 +100,20 @@ export class PaymentGatewayController {
     return this.gateway.markPaymentVerified(paymentId, 'SIMULATED_TEST');
   }
 
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Post('public/kiosk/:kioskToken/verify-payment/:paymentId')
+  verifyKioskPayment(
+    @Param('paymentId') paymentId: string,
+    @Body()
+    body: {
+      razorpayPaymentId: string;
+      razorpayOrderId?: string;
+      razorpaySignature?: string;
+    },
+  ) {
+    return this.gateway.verifyKioskPayment(paymentId, body);
+  }
+
   // 3. Live Razorpay Webhook Endpoint
   @Post('public/webhooks/razorpay')
   async handleRazorpayWebhook(

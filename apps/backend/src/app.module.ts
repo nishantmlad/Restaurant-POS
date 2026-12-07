@@ -19,6 +19,7 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { OperationsModule } from './modules/operations/operations.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
 import { EmailModule } from './modules/email/email.module';
+import { MessagingModule } from './modules/messaging/messaging.module';
 import { TablesModule } from './modules/tables/tables.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { KdsModule } from './modules/kds/kds.module';
@@ -64,6 +65,7 @@ import { PaymentsModule } from './modules/payments/payments.module';
     OperationsModule,
     WebhooksModule,
     EmailModule,
+    MessagingModule,
     OrdersModule,
     KdsModule,
     DashboardModule,

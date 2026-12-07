@@ -112,7 +112,7 @@ function PosPageInner() {
 
   const [lines, setLines] = useState<CartLine[]>([]);
   const [orderType, setOrderType] = useState<PosOrderType>("DINE_IN");
-  const [delivery, setDelivery] = useState<DeliveryDetails>({ address: "", pincode: "", phone: "" });
+  const [delivery, setDelivery] = useState<DeliveryDetails>({ name: "", address: "", pincode: "", phone: "" });
   const [scheduledFor, setScheduledFor] = useState("");
   const [tableId, setTableIdRaw] = useState(preselectedTableId);
   // Unsent cart per table, so switching tables never moves or loses items.
@@ -272,7 +272,16 @@ function PosPageInner() {
       {
         type: orderType,
         tableId: orderType === "DINE_IN" ? tableId : undefined,
-        ...(orderType === "DELIVERY" ? { delivery } : {}),
+        ...(orderType === "DELIVERY"
+          ? {
+              guestName: delivery.name.trim() || undefined,
+              delivery: {
+                address: delivery.address.trim(),
+                pincode: delivery.pincode.trim(),
+                phone: delivery.phone.trim(),
+              },
+            }
+          : {}),
         ...(orderType !== "DINE_IN" && scheduledFor
           ? { scheduledFor: new Date(scheduledFor).toISOString() }
           : {}),
@@ -307,7 +316,7 @@ function PosPageInner() {
     setSelectedBillId(null);
     setTableIdRaw("");
     setActiveCustomer(null);
-    setDelivery({ address: "", pincode: "", phone: "" });
+    setDelivery({ name: "", address: "", pincode: "", phone: "" });
     setScheduledFor("");
   };
 

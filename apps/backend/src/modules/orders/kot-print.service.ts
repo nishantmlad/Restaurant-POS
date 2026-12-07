@@ -149,6 +149,7 @@ export class KotPrintService {
       });
 
       const kotTemplate = (branch.printTemplate as any)?.kot;
+      const billTemplate = (branch.printTemplate as any)?.bill;
       const targetPrinter =
         kotTemplate?.connection === 'NETWORK' && kotTemplate?.host
           ? {
@@ -156,14 +157,19 @@ export class KotPrintService {
               printerHost: kotTemplate.host,
               printerPort: kotTemplate.port || 9100,
             }
-          : (kotTemplate?.connection === 'BLUETOOTH' || kotTemplate?.connection === 'USB') && kotTemplate?.comPort
+          : (kotTemplate?.connection === 'BLUETOOTH' || kotTemplate?.connection === 'USB') && (kotTemplate?.comPort || kotTemplate?.printerName)
             ? {
                 printerConnection: 'USB',
                 printerHost: null,
                 printerPort: 0,
-                printerComPort: kotTemplate.comPort,
+                printerComPort: kotTemplate.comPort ?? null,
+                printerName: kotTemplate.printerName ?? null,
               }
-            : branch;
+            : {
+                ...branch,
+                printerComPort: billTemplate?.comPort ?? null,
+                printerName: billTemplate?.printerName ?? null,
+              };
 
       try {
         await sendToBranchPrinter(targetPrinter, job.buffer);

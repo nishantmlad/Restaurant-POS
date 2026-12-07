@@ -27,7 +27,7 @@ import { InventoryService } from '../inventory/inventory.service';
 import { MarketingService } from '../marketing/marketing.service';
 import { WebhooksService } from '../webhooks/webhooks.service';
 import { resolveProfile } from './escpos/encoder';
-import { buildReceiptEscPosJob } from './escpos-receipt';
+import { buildDeliveryTrackingUrl, buildReceiptEscPosJob } from './escpos-receipt';
 import { sendToBranchPrinter } from './printer-transport';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RealtimeGateway } from '../../realtime/realtime.gateway';
@@ -84,6 +84,8 @@ export class OrdersService {
       include: {
         table: true,
         customer: true,
+        driver: { select: { id: true, name: true } },
+        deliveryZone: { select: { id: true, name: true } },
         items: { include: { modifiers: true, menuItem: true } },
         kots: { include: { items: true, station: true } },
         payments: true,
@@ -182,12 +184,22 @@ export class OrdersService {
           taxId: order.branch.taxId,
         },
         order: {
+          trackingUrl: buildDeliveryTrackingUrl(order.id, order.type),
           orderNumber: order.orderNumber,
           dailyToken: order.dailyToken,
           type: order.type,
           createdAt: order.createdAt,
           table: order.table ? { label: order.table.name ?? `#${order.table.number}` } : null,
-          customer: order.customer ? { name: order.customer.name ?? 'Guest', phone: order.customer.phone } : null,
+          customer:
+            order.customer?.name || order.guestName || order.deliveryPhone || order.customer?.phone
+              ? {
+                  name: order.customer?.name || order.guestName || 'Guest',
+                  phone: order.deliveryPhone || order.customer?.phone || null,
+                }
+              : null,
+          deliveryAddress: order.deliveryAddress ?? null,
+          deliveryPincode: order.deliveryPincode ?? null,
+          deliveryPhone: order.deliveryPhone ?? null,
           subtotal: Number(order.subtotal),
           discountAmount: Number(order.discountAmount),
           taxAmount: Number(order.taxAmount),
@@ -293,6 +305,10 @@ export class OrdersService {
     const menuItemIds = [...new Set(dto.items.map((i) => i.menuItemId))];
     if (channel === 'ONLINE')
       await this.assertOrderableOnWebsite(branchId, menuItemIds);
+    await this.inventory.assertStockAvailable(
+      branchId,
+      dto.items.map((i) => ({ menuItemId: i.menuItemId, quantity: i.quantity })),
+    );
     const menuItems = await this.prisma.menuItem.findMany({
       where: { id: { in: menuItemIds }, branchId },
     });
@@ -489,7 +505,14 @@ export class OrdersService {
       // (acceptOrder() generates the tickets then).
       // A scheduled order also waits: releaseDueScheduledOrders() sends it to
       // the kitchen shortly before its time.
-      if (acceptance !== 'PENDING' && !this.isDeferred(scheduledFor)) {
+      // A self-service kiosk order waiting to be paid at the counter must
+      // not reach the kitchen until payment is completed at checkout.
+      const isUnpaidKiosk = dto.type === 'KIOSK' || created.type === 'KIOSK';
+      if (
+        acceptance !== 'PENDING' &&
+        !this.isDeferred(scheduledFor) &&
+        !isUnpaidKiosk
+      ) {
         await this.generateKots(tx, created.id, branchId, created.items);
       }
 
@@ -578,6 +601,10 @@ export class OrdersService {
     const menuItemIds = [...new Set(items.map((i) => i.menuItemId))];
     if (options.websiteOnly)
       await this.assertOrderableOnWebsite(branchId, menuItemIds);
+    await this.inventory.assertStockAvailable(
+      branchId,
+      items.map((i) => ({ menuItemId: i.menuItemId, quantity: i.quantity })),
+    );
     const menuItems = await this.prisma.menuItem.findMany({
       where: { id: { in: menuItemIds }, branchId },
     });
@@ -905,6 +932,7 @@ export class OrdersService {
         printerHost: null,
         printerPort: 9100,
         printerComPort: null,
+        printerName: null,
       };
     }
     const printTemplate = branch.printTemplate as any;
@@ -916,17 +944,19 @@ export class OrdersService {
           printerHost: kot.host,
           printerPort: kot.port || 9100,
           printerComPort: null,
+          printerName: null,
         };
       }
       if (
         (kot?.connection === 'BLUETOOTH' || kot?.connection === 'USB') &&
-        kot?.comPort
+        (kot?.comPort || kot?.printerName)
       ) {
         return {
           printerConnection: 'USB',
           printerHost: null,
           printerPort: 0,
-          printerComPort: kot.comPort,
+          printerComPort: kot.comPort ?? null,
+          printerName: kot.printerName ?? null,
         };
       }
     }
@@ -935,6 +965,7 @@ export class OrdersService {
       printerHost: branch.printerHost,
       printerPort: branch.printerPort,
       printerComPort: printTemplate?.bill?.comPort ?? null,
+      printerName: printTemplate?.bill?.printerName ?? null,
     };
   }
 
@@ -1194,6 +1225,12 @@ export class OrdersService {
           ...(dto.guestName !== undefined ? { guestName: dto.guestName } : {}),
           ...(dto.guestCount !== undefined
             ? { guestCount: dto.guestCount }
+            : {}),
+          ...(dto.deliveryPhone !== undefined
+            ? { deliveryPhone: dto.deliveryPhone }
+            : {}),
+          ...(dto.deliveryAddress !== undefined
+            ? { deliveryAddress: dto.deliveryAddress }
             : {}),
           ...(dto.notes !== undefined ? { notes: dto.notes } : {}),
           ...(dto.customerId !== undefined
@@ -1621,6 +1658,7 @@ export class OrdersService {
     // was opened — walk-ins don't need a name up front, staff can add one
     // once the guest is ready to pay. Falls back to whatever was already on
     // the order (e.g. attached via QR order or set at cart time).
+    let attachedCustomer = order.customer;
     let effectiveCustomerId = order.customerId;
     if (!effectiveCustomerId && dto.customerId) {
       const customer = await this.prisma.customer.findFirst({
@@ -1628,7 +1666,42 @@ export class OrdersService {
       });
       if (!customer) throw new BadRequestException('Customer not found');
       effectiveCustomerId = customer.id;
+      attachedCustomer = customer;
     }
+
+    const effectiveDeliveryName =
+      dto.guestName?.trim() ||
+      order.guestName?.trim() ||
+      attachedCustomer?.name?.trim() ||
+      '';
+    const effectiveDeliveryPhone =
+      dto.deliveryPhone?.trim() ||
+      order.deliveryPhone?.trim() ||
+      attachedCustomer?.phone?.trim() ||
+      '';
+
+    if (order.type === 'DELIVERY') {
+      if (!effectiveDeliveryName || effectiveDeliveryPhone.length < 6) {
+        throw new BadRequestException(
+          'Customer name and phone number are required for delivery orders at billing time',
+        );
+      }
+    }
+
+    const deliveryBillingPatch: Prisma.OrderUpdateInput = {
+      ...(dto.guestName?.trim()
+        ? { guestName: dto.guestName.trim() }
+        : !order.guestName && effectiveDeliveryName && order.type === 'DELIVERY'
+          ? { guestName: effectiveDeliveryName }
+          : {}),
+      ...(dto.deliveryPhone?.trim()
+        ? { deliveryPhone: dto.deliveryPhone.trim() }
+        : !order.deliveryPhone &&
+            effectiveDeliveryPhone &&
+            order.type === 'DELIVERY'
+          ? { deliveryPhone: effectiveDeliveryPhone }
+          : {}),
+    };
 
     const { bill, locked, paid, auto, pointsToRedeem } = await this.resolveBill(
       branchId,
@@ -1765,7 +1838,11 @@ export class OrdersService {
         if (!settlement.fullyPaid) {
           await tx.order.update({
             where: { id: orderId, status: 'OPEN' },
-            data: { ...lockedFigures, payments: { create: paymentRows } },
+            data: {
+              ...lockedFigures,
+              ...deliveryBillingPatch,
+              payments: { create: paymentRows },
+            },
           });
           return;
         }
@@ -1818,6 +1895,7 @@ export class OrdersService {
           where: { id: orderId, status: 'OPEN' },
           data: {
             ...lockedFigures,
+            ...deliveryBillingPatch,
             status: 'PAID',
             billedAt: new Date(),
             payments: { create: paymentRows },
@@ -1826,6 +1904,13 @@ export class OrdersService {
         // Spain VERI*FACTU: the sale's fiscal record is written in this same transaction, so a sale
         // is never paid without it (and a failure to produce it rolls the payment back).
         await this.verifactu.recordPaidOrder(tx, orderId);
+
+        // If no KOT was created yet (e.g. unpaid KIOSK order awaiting counter payment),
+        // generate kitchen tickets now upon successful payment!
+        const existingKots = await tx.kot.count({ where: { orderId } });
+        if (existingKots === 0) {
+          await this.generateKots(tx, orderId, branchId, order.items);
+        }
       });
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError) {
@@ -2729,6 +2814,67 @@ export class OrdersService {
       data: { isPriority },
     });
     this.realtime.emitToBranch(branchId, 'kot.updated', updated);
+    return updated;
+  }
+
+  async markCashOnDelivery(
+    branchId: string,
+    orderId: string,
+    dto?: { customerId?: string; guestName?: string; deliveryPhone?: string },
+  ) {
+    const order = await this.prisma.order.findFirst({
+      where: { id: orderId, branchId },
+      include: { customer: true },
+    });
+    if (!order) throw new NotFoundException('Order not found');
+    if (order.type !== 'DELIVERY') {
+      throw new BadRequestException(
+        'Cash on Delivery is only available for DELIVERY orders',
+      );
+    }
+    if (order.status !== 'OPEN') {
+      throw new BadRequestException(
+        'Only open delivery orders can be marked as Cash on Delivery',
+      );
+    }
+
+    const nextGuestName =
+      dto?.guestName?.trim() || order.guestName || order.customer?.name || '';
+    const nextPhone =
+      dto?.deliveryPhone?.trim() ||
+      order.deliveryPhone ||
+      order.customer?.phone ||
+      '';
+    if (!nextGuestName || nextPhone.replace(/[^\d]/g, '').length < 6) {
+      throw new BadRequestException(
+        'Customer name and phone number (min 6 digits) are required for delivery',
+      );
+    }
+
+    const existingNotes = (order.notes ?? '').trim();
+    const nextNotes = existingNotes.includes('[COD]')
+      ? existingNotes
+      : existingNotes
+        ? `${existingNotes} · [COD]`
+        : '[COD]';
+
+    const updated = await this.prisma.order.update({
+      where: { id: orderId },
+      data: {
+        ...(dto?.customerId ? { customerId: dto.customerId } : {}),
+        guestName: nextGuestName,
+        deliveryPhone: nextPhone,
+        deliveryStatus: order.deliveryStatus ?? 'UNASSIGNED',
+        notes: nextNotes,
+      },
+      include: {
+        items: { include: { modifiers: true } },
+        payments: true,
+        table: true,
+        customer: true,
+      },
+    });
+    this.realtime.emitToBranch(branchId, 'order.updated', { id: orderId });
     return updated;
   }
 }

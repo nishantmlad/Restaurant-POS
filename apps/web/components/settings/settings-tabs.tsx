@@ -20,6 +20,7 @@ interface SettingsTab {
 
 const TABS: SettingsTab[] = [
   { label: "General", href: "/settings" },
+  { label: "Messaging", href: "/settings/messaging", permission: "settings.manage" },
   { label: "Payment Gateway", href: "/settings/payments", permission: "settings.manage" },
   { label: "Staff", href: "/settings/staff", permission: "users.manage" },
   { label: "Roles", href: "/settings/roles", permission: "roles.manage" },

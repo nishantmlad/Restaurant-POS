@@ -10,6 +10,7 @@
 // too; only which rows get printed differs.
 
 import {
+  formatTokenNumber,
   resolveTaxIdLabel,
   resolveTaxLabel,
   TAX_REGIME_PRESETS,
@@ -61,12 +62,17 @@ export interface ReceiptVerifactu {
 export interface EscposReceiptOrder {
   /** Spain VERI*FACTU invoice QR, printed on a paid receipt. */
   verifactu?: ReceiptVerifactu | null;
+  /** Public delivery tracking URL, printed as a QR code on DELIVERY receipts. */
+  trackingUrl?: string | null;
   orderNumber: string;
   dailyToken?: number | null;
   type: string;
   createdAt: Date;
   table: { label: string } | null;
   customer: { name: string; phone: string | null } | null;
+  deliveryAddress?: string | null;
+  deliveryPincode?: string | null;
+  deliveryPhone?: string | null;
   subtotal: number;
   discountAmount: number;
   taxAmount: number;
@@ -111,6 +117,110 @@ interface JobFormat {
 
 const stamp = (d: Date | string, f: JobFormat) =>
   new Date(d).toLocaleString(f.locale, { timeZone: f.timeZone });
+
+export function resolvePublicWebOrigin(headers?: {
+  origin?: string | string[];
+  referer?: string | string[];
+  'x-forwarded-host'?: string | string[];
+  'x-forwarded-proto'?: string | string[];
+}): string {
+  const configured = (
+    process.env.PUBLIC_URL ||
+    process.env.FRONTEND_URL ||
+    process.env.WEB_URL ||
+    process.env.APP_URL ||
+    ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
+  if (configured) return configured;
+
+  if (headers) {
+    const rawOrigin = Array.isArray(headers.origin)
+      ? headers.origin[0]
+      : headers.origin;
+    if (rawOrigin && /^https?:\/\//i.test(rawOrigin)) {
+      return rawOrigin.replace(/\/+$/, '');
+    }
+    const rawFwdHost = Array.isArray(headers['x-forwarded-host'])
+      ? headers['x-forwarded-host'][0]
+      : headers['x-forwarded-host'];
+    if (rawFwdHost) {
+      const rawProto = Array.isArray(headers['x-forwarded-proto'])
+        ? headers['x-forwarded-proto'][0]
+        : headers['x-forwarded-proto'];
+      const proto = rawProto ? rawProto.split(',')[0].trim() : 'http';
+      return `${proto}://${rawFwdHost.split(',')[0].trim()}`;
+    }
+    const rawReferer = Array.isArray(headers.referer)
+      ? headers.referer[0]
+      : headers.referer;
+    if (rawReferer) {
+      try {
+        return new URL(rawReferer).origin;
+      } catch {
+        // ignore invalid referer
+      }
+    }
+  }
+
+  const corsFirst = (process.env.CORS_ORIGIN || '')
+    .split(',')
+    .map((s) => s.trim())
+    .find((s) => /^https?:\/\//i.test(s));
+  return (corsFirst || 'http://localhost:3000').replace(/\/+$/, '');
+}
+
+export function buildDeliveryTrackingUrl(
+  orderId: string,
+  orderType: string,
+  headers?: Parameters<typeof resolvePublicWebOrigin>[0],
+): string | null {
+  if (orderType !== 'DELIVERY') return null;
+  const origin = resolvePublicWebOrigin(headers);
+  return `${origin}/track/${encodeURIComponent(orderId)}`;
+}
+
+export function formatPaymentStatusLines(order: {
+  type: string;
+  isProvisional?: boolean;
+  balanceDue?: number;
+  payments: { method: string; amount: number }[];
+}): { status: 'PAID' | 'PARTIAL' | 'UNPAID'; label: string } | null {
+  if (order.type === 'DINE_IN') {
+    return null;
+  }
+  const methods = [
+    ...new Set(order.payments.map((p) => p.method).filter(Boolean)),
+  ].join(', ');
+  const isUnpaid =
+    (order.isProvisional === true && order.payments.length === 0) ||
+    (order.payments.length === 0 && (order.balanceDue ?? 0) > 0);
+  if (isUnpaid) {
+    const unpaidLabel =
+      order.type === 'KIOSK'
+        ? 'UNPAID - PAY AT COUNTER'
+        : order.type === 'DELIVERY'
+          ? 'CASH ON DELIVERY (COD)'
+          : order.type === 'TAKEAWAY'
+            ? 'UNPAID - COLLECT PAYMENT'
+            : 'UNPAID - PAYMENT PENDING';
+    return {
+      status: 'UNPAID',
+      label: unpaidLabel,
+    };
+  }
+  if ((order.balanceDue ?? 0) > 0 && order.payments.length > 0) {
+    return {
+      status: 'PARTIAL',
+      label: `PARTIAL PAID (${methods})`,
+    };
+  }
+  return {
+    status: 'PAID',
+    label: methods ? `PAID (${methods})` : 'PAID',
+  };
+}
 
 export function buildReceiptEscPosJob({
   restaurantName,
@@ -166,9 +276,7 @@ export function buildReceiptEscPosJob({
     w.text(`${taxIdLabel}: ${taxIdValue}`, { align: 'center' });
   }
   w.rule();
-  const tokenDisplay = order.dailyToken
-    ? String(order.dailyToken).padStart(2, '0')
-    : Number(order.orderNumber.split('-').pop()) || null;
+  const tokenDisplay = formatTokenNumber(order.dailyToken, order.orderNumber);
   if (tokenDisplay) {
     w.text(`TOKEN: #${tokenDisplay}`, {
       align: 'center',
@@ -180,10 +288,24 @@ export function buildReceiptEscPosJob({
   w.text(stamp(order.createdAt, { timeZone, locale }));
   w.text(`Order: #${order.orderNumber} - ${order.type.replace('_', ' ')}`);
   if (order.table) w.text(`Table: ${order.table.label}`);
-  if (order.customer && template?.showCustomerDetails !== false) {
-    w.text(
-      `Guest: ${order.customer.name}${order.customer.phone && template?.showPhone !== false ? ` - ${order.customer.phone}` : ''}`,
-    );
+  const isDelivery = order.type === 'DELIVERY';
+  const showCust = template?.showCustomerDetails !== false || isDelivery;
+  const custName = order.customer?.name ?? null;
+  const custPhone = order.deliveryPhone || order.customer?.phone || null;
+  const fullAddress = [order.deliveryAddress, order.deliveryPincode]
+    .filter(Boolean)
+    .join(', ');
+  if (showCust) {
+    if (isDelivery) {
+      if (custName) w.text(`Customer: ${custName}`);
+      if (custPhone) w.text(`Phone: ${custPhone}`);
+      if (fullAddress) w.text(`Address: ${fullAddress}`);
+    } else if (custName) {
+      w.text(
+        `Guest: ${custName}${custPhone && template?.showPhone !== false ? ` - ${custPhone}` : ''}`,
+      );
+      if (fullAddress) w.text(`Address: ${fullAddress}`);
+    }
   }
   w.rule();
 
@@ -247,6 +369,17 @@ export function buildReceiptEscPosJob({
     size: 'tall',
   });
 
+  const paymentSummary = formatPaymentStatusLines(order);
+  if (paymentSummary) {
+    w.rule();
+    w.text('PAYMENT STATUS', { align: 'center', bold: true });
+    w.text(paymentSummary.label, {
+      align: 'center',
+      bold: true,
+      size: 'big',
+    });
+  }
+
   const showPaymentDetails = template?.showPaymentDetails === true;
   if (showPaymentDetails && order.payments.length > 0) {
     w.rule();
@@ -278,6 +411,13 @@ export function buildReceiptEscPosJob({
     w.qr(order.verifactu.url);
     w.text(order.verifactu.legend, { align: 'center' });
     w.text(order.verifactu.short, { align: 'center', bold: true });
+  }
+
+  if (order.type === 'DELIVERY' && order.trackingUrl) {
+    w.rule();
+    w.text('Track your delivery', { align: 'center', bold: true });
+    w.qr(order.trackingUrl);
+    w.text('Scan to view live order status', { align: 'center' });
   }
 
   w.rule();
@@ -354,9 +494,7 @@ export function buildKotEscPosJob({
     );
   }
   w.rule();
-  const tokenDisplay = order.dailyToken
-    ? String(order.dailyToken).padStart(2, '0')
-    : Number(order.orderNumber.split('-').pop()) || null;
+  const tokenDisplay = formatTokenNumber(order.dailyToken, order.orderNumber);
   if (tokenDisplay) {
     w.text(`TOKEN: #${tokenDisplay}`, {
       align: 'center',

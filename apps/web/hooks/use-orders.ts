@@ -23,7 +23,12 @@ export interface OpenOrderItem {
 export interface CreatedOrder {
   id: string;
   orderNumber: string;
+  type?: string;
   guestName?: string | null;
+  deliveryAddress?: string | null;
+  deliveryPincode?: string | null;
+  deliveryPhone?: string | null;
+  customer?: Customer | null;
   subtotal: string;
   taxAmount: string;
   discountAmount: string;
@@ -155,6 +160,14 @@ export interface OrderDetail {
   tableId: string | null;
   guestName: string | null;
   guestCount: number | null;
+  deliveryAddress?: string | null;
+  deliveryPincode?: string | null;
+  deliveryPhone?: string | null;
+  deliveryStatus?: string | null;
+  deliveryEtaAt?: string | null;
+  deliveredAt?: string | null;
+  driver?: { id: string; name: string } | null;
+  deliveryZone?: { id: string; name: string } | null;
   notes: string | null;
   cancelReason: string | null;
   subtotal: string;
@@ -216,6 +229,9 @@ export interface ManagedOrder {
   channel: OrderChannel;
   acceptance: AcceptanceStatus;
   guestName: string | null;
+  deliveryAddress?: string | null;
+  deliveryPincode?: string | null;
+  deliveryPhone?: string | null;
   totalAmount: string;
   createdAt: string;
   table: { id: string; name: string | null; number: number } | null;

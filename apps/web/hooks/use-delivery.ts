@@ -1,5 +1,6 @@
 "use client";
 
+import type { KotStatusDto } from "@nodedr-restaurant/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
@@ -8,6 +9,10 @@ export type DeliveryStatus = "UNASSIGNED" | "ASSIGNED" | "PICKED_UP" | "DELIVERE
 export interface DeliveryOrder {
   id: string;
   orderNumber: string;
+  dailyToken?: number | null;
+  status: string;
+  acceptance: string;
+  createdAt: string;
   totalAmount: string;
   deliveryFee: string;
   deliveryAddress: string | null;
@@ -21,6 +26,15 @@ export interface DeliveryOrder {
   notes: string | null;
   driver: { id: string; name: string } | null;
   deliveryZone: { id: string; name: string } | null;
+  payments?: { id: string; method: string; amount: string | number }[];
+  kots?: {
+    id: string;
+    status: KotStatusDto;
+    acceptedAt: string | null;
+    readyAt: string | null;
+    servedAt: string | null;
+    station: { name: string } | null;
+  }[];
 }
 
 export interface DeliveryZone {
@@ -52,7 +66,10 @@ export function useDrivers(branchId: string | null) {
 
 export function useDeliveryActions(branchId: string | null) {
   const qc = useQueryClient();
-  const done = () => qc.invalidateQueries({ queryKey: ["deliveries"] });
+  const done = () => {
+    qc.invalidateQueries({ queryKey: ["deliveries"] });
+    qc.invalidateQueries({ queryKey: ["orders"] });
+  };
   return {
     assign: useMutation({
       mutationFn: (v: { orderId: string; driverId: string }) =>
@@ -60,8 +77,11 @@ export function useDeliveryActions(branchId: string | null) {
       onSuccess: done,
     }),
     setStatus: useMutation({
-      mutationFn: (v: { orderId: string; status: DeliveryStatus }) =>
-        api.patch(`/delivery/${v.orderId}/status?branchId=${branchId}`, { status: v.status }),
+      mutationFn: (v: { orderId: string; status: DeliveryStatus; collectCash?: boolean }) =>
+        api.patch(`/delivery/${v.orderId}/status?branchId=${branchId}`, {
+          status: v.status,
+          ...(v.collectCash !== undefined ? { collectCash: v.collectCash } : {}),
+        }),
       onSuccess: done,
     }),
   };

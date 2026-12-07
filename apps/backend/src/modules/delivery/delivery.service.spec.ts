@@ -94,4 +94,72 @@ describe('DeliveryService', () => {
       }),
     ).rejects.toThrow(/already covered/);
   });
+
+  it('prevents another DELIVERY_STAFF from picking up or reassigning an order assigned to a different driver', async () => {
+    const { svc } = setup({
+      id: 'o1',
+      deliveryStatus: 'ASSIGNED',
+      driverId: 'ketan',
+    });
+    await expect(
+      svc.setStatus('b1', 'o1', 'PICKED_UP', {
+        id: 'ashish',
+        roleName: 'DELIVERY_STAFF',
+      }),
+    ).rejects.toThrow(/Only the assigned driver/);
+    await expect(
+      svc.assignDriver('b1', 'o1', 'ashish', {
+        id: 'ashish',
+        roleName: 'DELIVERY_STAFF',
+      }),
+    ).rejects.toThrow(/Only the assigned driver/);
+  });
+
+  it('collects cash and marks order PAID when collectCash=true on DELIVERED', async () => {
+    const { svc, prisma } = setup({
+      id: 'o1',
+      status: 'OPEN',
+      totalAmount: 420,
+      deliveryStatus: 'PICKED_UP',
+      driverId: 'ketan',
+    });
+    const txPaymentCreate = jest.fn().mockResolvedValue({ id: 'pay-1' });
+    const txOrderUpdate = jest.fn().mockResolvedValue({
+      id: 'o1',
+      orderNumber: 'ORD-1',
+      type: 'DELIVERY',
+      status: 'PAID',
+      deliveryStatus: 'DELIVERED',
+      driver: { id: 'ketan', name: 'Ketan' },
+      deliveryAddress: '101 Ring Road',
+      deliveryPhone: '9876543210',
+    });
+    prisma.$transaction = jest.fn(async (cb: any) =>
+      cb({
+        payment: {
+          findMany: jest.fn().mockResolvedValue([]),
+          create: txPaymentCreate,
+        },
+        order: { update: txOrderUpdate },
+      }),
+    );
+
+    await svc.setStatus(
+      'b1',
+      'o1',
+      'DELIVERED',
+      { id: 'ketan', roleName: 'DELIVERY_STAFF' },
+      true,
+    );
+    expect(txPaymentCreate).toHaveBeenCalledWith({
+      data: {
+        orderId: 'o1',
+        method: 'CASH',
+        amount: 420,
+        createdById: 'ketan',
+      },
+    });
+    expect(txOrderUpdate.mock.calls[0][0].data.status).toBe('PAID');
+    expect(txOrderUpdate.mock.calls[0][0].data.deliveryStatus).toBe('DELIVERED');
+  });
 });

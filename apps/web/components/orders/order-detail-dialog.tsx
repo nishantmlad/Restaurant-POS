@@ -1,11 +1,14 @@
 "use client";
 
-import { Check, CheckCircle2, MessageCircle, Pencil, Phone, Printer, X } from "lucide-react";
+import { resolveDeliveryTrackingStage } from "@nodedr-restaurant/types";
+import { Check, CheckCircle2, Copy, ExternalLink, MessageCircle, Pencil, Phone, Printer, X } from "lucide-react";
 import { useState } from "react";
 import { StatusNote, useNoteToast } from "@/components/ui/status-note";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ChannelBadge, TypeBadge } from "@/components/orders/channel-badges";
+import { DeliveryTracker } from "@/components/orders/delivery-tracker";
+import { OrderShareActions } from "@/components/pos/order-share-actions";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CancelOrderDialog, useCanCancelOrders } from "@/components/orders/cancel-order-dialog";
@@ -62,7 +65,7 @@ export function OrderDetailDialog({
       },
       (err: unknown) => toast.error(err instanceof Error ? err.message : "Something went wrong"),
     );
-  const phone = order?.customer?.phone ?? null;
+  const phone = order?.deliveryPhone ?? order?.customer?.phone ?? null;
   const waHref = phone
     ? `https://wa.me/${phone.replace(/[^\d]/g, "")}?text=${encodeURIComponent(
         `Hi, this is regarding your order #${order?.orderNumber}.`,
@@ -91,12 +94,91 @@ export function OrderDetailDialog({
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <TypeBadge type={order.type} />
               <Badge variant="secondary" className="font-normal">
-                {pending ? "Awaiting acceptance" : order.acceptance === "REJECTED" ? "Rejected" : order.status}
+                {pending
+                  ? "Awaiting acceptance"
+                  : order.acceptance === "REJECTED"
+                    ? "Rejected"
+                    : order.status === "OPEN" && order.type === "KIOSK"
+                      ? "Awaiting counter payment"
+                      : order.status}
               </Badge>
+              {order.type === "DELIVERY" && order.status === "OPEN" && (
+                <Badge className="border border-amber-500/40 bg-amber-500/15 font-bold text-amber-800 hover:bg-amber-500/20 dark:text-amber-300">
+                  CASH ON DELIVERY (COD)
+                </Badge>
+              )}
+              {order.type === "DELIVERY" && order.status === "PAID" && (
+                <Badge className="border border-emerald-500/40 bg-emerald-500/15 font-bold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300">
+                  PAID
+                </Badge>
+              )}
+              {order.type === "KIOSK" && order.status === "OPEN" && (
+                <Badge className="border border-amber-500/40 bg-amber-500/15 font-bold text-amber-800 hover:bg-amber-500/20 dark:text-amber-300">
+                  PAY AT COUNTER
+                </Badge>
+              )}
+              {order.type === "KIOSK" && order.status === "PAID" && (
+                <Badge className="border border-emerald-500/40 bg-emerald-500/15 font-bold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300">
+                  PAID
+                </Badge>
+              )}
+              {order.type === "KIOSK" && /Takeaway|Dine-in/i.test(order.notes ?? "") && (
+                <Badge variant="outline" className="font-semibold text-foreground">
+                  {/Takeaway/i.test(order.notes ?? "") ? "Takeaway" : "Dine-in"}
+                </Badge>
+              )}
               {order.table && (
                 <span>Table {order.table.name ?? order.table.number}</span>
               )}
             </div>
+
+            {order.type === "DELIVERY" && (
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    Delivery Tracking
+                  </span>
+                  <div className="flex items-center gap-2 text-xs">
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                      onClick={async () => {
+                        const url = `${window.location.origin}/track/${order.id}`;
+                        try {
+                          await navigator.clipboard.writeText(url);
+                          toast.success("Tracking link copied");
+                        } catch {
+                          toast.error("Could not copy link");
+                        }
+                      }}
+                    >
+                      <Copy className="h-3 w-3" /> Copy link
+                    </button>
+                    <a
+                      href={`/track/${order.id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 font-medium text-muted-foreground hover:text-foreground"
+                    >
+                      <ExternalLink className="h-3 w-3" /> Open
+                    </a>
+                  </div>
+                </div>
+                <DeliveryTracker
+                  compact
+                  stage={resolveDeliveryTrackingStage({
+                    status: order.status,
+                    acceptance: order.acceptance,
+                    deliveryStatus: order.deliveryStatus,
+                    kotStatuses: order.kots.map((k) => k.status),
+                  })}
+                  driverName={order.driver?.name}
+                  etaAt={order.deliveryEtaAt}
+                  deliveredAt={order.deliveredAt}
+                  cancelReason={order.cancelReason}
+                />
+              </div>
+            )}
 
             <div className="flex flex-col gap-1">
               <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -143,6 +225,12 @@ export function OrderDetailDialog({
                 Customer
               </div>
               <span className="font-medium text-foreground">{customerName}</span>
+              {order.deliveryAddress && (
+                <span className="text-xs text-muted-foreground">
+                  Address: {order.deliveryAddress}
+                  {order.deliveryPincode ? `, ${order.deliveryPincode}` : ""}
+                </span>
+              )}
               {phone ? (
                 <>
                   <span className="flex items-center gap-2 text-muted-foreground">
@@ -152,26 +240,52 @@ export function OrderDetailDialog({
                     <a href={`tel:${phone}`} className={cn(buttonVariants({ size: "sm" }), "flex-1")}>
                       <Phone className="mr-1.5 h-4 w-4" /> Call
                     </a>
-                    <a
-                      href={waHref ?? "#"}
-                      target="_blank"
-                      rel="noreferrer"
-                      className={cn(buttonVariants({ variant: "outline", size: "sm" }), "flex-1")}
-                    >
-                      <MessageCircle className="mr-1.5 h-4 w-4" /> WhatsApp
-                    </a>
                   </div>
+                  <OrderShareActions
+                    orderId={order.id}
+                    branchId={branchId}
+                    orderNumber={order.orderNumber}
+                    customerName={customerName}
+                    phone={phone}
+                    items={order.items}
+                    totalAmount={order.totalAmount}
+                    trackUrl={
+                      order.type === "DELIVERY" && typeof window !== "undefined"
+                        ? `${window.location.origin}/track/${order.id}`
+                        : ""
+                    }
+                    compact
+                  />
                 </>
               ) : (
                 <p className="text-xs text-muted-foreground">No phone number on file.</p>
               )}
             </div>
 
-            {order.notes && (
-              <p className="rounded-lg bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
-                Note: {order.notes}
-              </p>
+            {order.type === "DELIVERY" && order.status === "OPEN" && (
+              <div className="rounded-xl border-2 border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-center text-sm font-extrabold tracking-wide text-amber-800 dark:text-amber-300">
+                CASH ON DELIVERY (COD) · Collect {formatCurrency(order.totalAmount)}
+              </div>
             )}
+
+            {order.type === "KIOSK" && order.status === "OPEN" && (
+              <div className="rounded-xl border-2 border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-center text-sm font-extrabold tracking-wide text-amber-800 dark:text-amber-300">
+                PAY AT COUNTER · Collect {formatCurrency(order.totalAmount)}
+              </div>
+            )}
+
+            {(() => {
+              const cleanNote = (order.notes ?? "")
+                .replace(/·?\s*\[COD\]/g, "")
+                .replace(/^Kiosk\s*·\s*(Takeaway|Dine-in)\s*/i, "")
+                .trim();
+              if (!cleanNote) return null;
+              return (
+                <p className="rounded-lg bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
+                  Note: {cleanNote}
+                </p>
+              );
+            })()}
 
             {pending && canAnswer && (
               <div className="flex gap-2">
@@ -228,6 +342,14 @@ export function OrderDetailDialog({
                               err instanceof ApiError
                                 ? err.message
                                 : "Could not print to thermal printer",
+                              {
+                                action: branchId
+                                  ? {
+                                      label: "Use browser print",
+                                      onClick: () => openReceiptPrint(order.id, branchId),
+                                    }
+                                  : undefined,
+                              },
                             ),
                         },
                       );

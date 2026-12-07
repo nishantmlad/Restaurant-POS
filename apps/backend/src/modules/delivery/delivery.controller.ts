@@ -114,7 +114,7 @@ export class DeliveryController {
     @Body() body: { driverId: string },
   ) {
     await this.branchAccess.assertAccess(u.restaurantId, branchId);
-    return this.delivery.assignDriver(branchId, orderId, body.driverId);
+    return this.delivery.assignDriver(branchId, orderId, body.driverId, u);
   }
 
   @Auth('delivery.manage')
@@ -124,9 +124,15 @@ export class DeliveryController {
     @CurrentUser() u: SessionUser,
     @Query('branchId') branchId: string,
     @Param('orderId') orderId: string,
-    @Body() body: { status: DeliveryStatusDto },
+    @Body() body: { status: DeliveryStatusDto; collectCash?: boolean },
   ) {
     await this.branchAccess.assertAccess(u.restaurantId, branchId);
-    return this.delivery.setStatus(branchId, orderId, body.status);
+    return this.delivery.setStatus(
+      branchId,
+      orderId,
+      body.status,
+      u,
+      body.collectCash,
+    );
   }
 }

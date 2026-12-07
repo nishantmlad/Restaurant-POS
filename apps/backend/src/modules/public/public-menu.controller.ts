@@ -27,6 +27,21 @@ export class PublicMenuController {
     return this.publicMenuService.getOrderStatusDisplay(branchId);
   }
 
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Get('track/lookup')
+  lookupDeliveryTracking(
+    @Query('orderNumber') orderNumber: string,
+    @Query('phone') phone: string,
+  ) {
+    return this.publicMenuService.lookupDeliveryTracking(orderNumber, phone);
+  }
+
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Get('track/:orderId')
+  getDeliveryTracking(@Param('orderId') orderId: string) {
+    return this.publicMenuService.getDeliveryTracking(orderId);
+  }
+
   @Get('menu/:qrToken')
   getMenu(@Param('qrToken') qrToken: string) {
     return this.publicMenuService.getMenuByQrToken(qrToken);

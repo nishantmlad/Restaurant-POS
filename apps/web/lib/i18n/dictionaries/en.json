@@ -50,6 +50,8 @@
   "kiosk.menu.searchNone": "No results for “{query}”",
   "kiosk.menu.clearSearch": "Clear search",
   "kiosk.menu.add": "Add",
+  "kiosk.menu.outOfStock": "Out of stock",
+  "kiosk.menu.soldOut": "Sold out",
   "kiosk.menu.categories": "Categories",
   "kiosk.menu.empty.title": "Nothing is available right now",
   "kiosk.menu.empty.body": "Please ask a member of staff.",

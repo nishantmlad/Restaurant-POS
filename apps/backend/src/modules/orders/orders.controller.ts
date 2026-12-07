@@ -7,12 +7,13 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   Res,
   ServiceUnavailableException,
   UsePipes,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import {
   addOrderItemsSchema,
   billPreviewSchema,
@@ -24,11 +25,13 @@ import {
   refundSchema,
   rejectOrderSchema,
   removeOrderItemSchema,
+  sendOrderNotificationSchema,
   updateOrderItemSchema,
   updateOrderSchema,
   type BillPreviewDto,
   type CheckoutDto,
   type RemoveOrderItemDto,
+  type SendOrderNotificationDto,
   type UpdateOrderDto,
   type UpdateOrderItemDto,
   type SessionUser,
@@ -38,6 +41,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { BranchAccessService } from '../../common/services/branch-access.service';
 import {
+  buildDeliveryTrackingUrl,
   buildKotTestSlip,
   buildOpenDrawer,
   buildReceiptEscPosJob,
@@ -53,6 +57,10 @@ import {
   findPrinterDescriptor,
   probeCharDevices,
 } from './escpos-usb';
+import {
+  isPrinterHealthy,
+  listWindowsPrinters,
+} from './escpos-winspool';
 import { KotPrintService } from './kot-print.service';
 import {
   sendToBranchPrinter,
@@ -62,6 +70,7 @@ import { OrdersService } from './orders.service';
 import { buildKotHtml } from './kot.html';
 import { buildReceiptHtml } from './receipt.html';
 import { VerifactuService } from '../verifactu/verifactu.service';
+import { MessagingService } from '../messaging/messaging.service';
 
 type ReceiptData = Awaited<ReturnType<OrdersService['getReceiptData']>>;
 
@@ -78,6 +87,7 @@ function branchPrinterProfile(branch: {
 }
 
 function toKotOrder(order: ReceiptData): EscposKotOrder {
+  const customerName = order.customer?.name || order.guestName || null;
   return {
     orderNumber: order.orderNumber,
     dailyToken: (order as any).dailyToken ?? null,
@@ -86,7 +96,8 @@ function toKotOrder(order: ReceiptData): EscposKotOrder {
     table: order.table
       ? { label: order.table.name ?? `#${order.table.number}` }
       : null,
-    customer: order.customer ? { name: order.customer.name ?? 'Guest' } : null,
+    customer: customerName ? { name: customerName } : null,
+    notes: order.notes,
     items: order.items.map((item) => ({
       nameSnapshot: item.nameSnapshot,
       quantity: item.quantity,
@@ -115,8 +126,12 @@ type BillOverrides = {
 function toEscposOrder(
   order: ReceiptData,
   overrides?: BillOverrides,
+  headers?: Request['headers'],
 ): EscposReceiptOrder {
+  const customerName = order.customer?.name || order.guestName || null;
+  const customerPhone = order.deliveryPhone || order.customer?.phone || null;
   return {
+    trackingUrl: buildDeliveryTrackingUrl(order.id, order.type, headers),
     orderNumber: order.orderNumber,
     dailyToken: (order as any).dailyToken ?? null,
     type: order.type,
@@ -124,9 +139,13 @@ function toEscposOrder(
     table: order.table
       ? { label: order.table.name ?? `#${order.table.number}` }
       : null,
-    customer: order.customer
-      ? { name: order.customer.name ?? 'Guest', phone: order.customer.phone }
-      : null,
+    customer:
+      customerName || customerPhone
+        ? { name: customerName ?? 'Guest', phone: customerPhone }
+        : null,
+    deliveryAddress: order.deliveryAddress ?? null,
+    deliveryPincode: order.deliveryPincode ?? null,
+    deliveryPhone: order.deliveryPhone ?? null,
     subtotal: Number(order.subtotal),
     discountAmount: Number(order.discountAmount),
     taxAmount: Number(order.taxAmount),
@@ -178,6 +197,7 @@ export class OrdersController {
     private readonly branchAccess: BranchAccessService,
     private readonly kotPrint: KotPrintService,
     private readonly verifactu: VerifactuService,
+    private readonly messaging: MessagingService,
   ) {}
 
   @Auth('orders.create')
@@ -427,6 +447,7 @@ export class OrdersController {
     @Query('branchId') branchId: string,
     @Param('id') id: string,
     @Query() query: Record<string, string>,
+    @Req() req: Request,
     @Res() res: Response,
   ) {
     await this.branchAccess.assertAccess(user.restaurantId, branchId);
@@ -456,7 +477,7 @@ export class OrdersController {
         taxId: order.branch.taxId,
       },
       order: {
-        ...toEscposOrder(order, overrides),
+        ...toEscposOrder(order, overrides, req.headers),
         verifactu: overrides.isProvisional
           ? null
           : await this.verifactu.qrForOrder(order.id),
@@ -498,6 +519,8 @@ export class OrdersController {
   ) {
     const lpDevices = await probeCharDevices();
     const libusbPrinter = findPrinterDescriptor();
+    const allWinPrinters = await listWindowsPrinters();
+    const windowsPrinters = allWinPrinters.filter((p) => !p.isVirtual);
     let network: {
       host: string;
       port: number;
@@ -520,14 +543,18 @@ export class OrdersController {
         };
       }
     }
+    const healthyWinPrinters = windowsPrinters.filter(isPrinterHealthy);
     const canPrint =
       connection === 'NETWORK'
         ? network?.reachable === true
-        : lpDevices.length > 0 || libusbPrinter !== null;
+        : lpDevices.length > 0 ||
+          libusbPrinter !== null ||
+          healthyWinPrinters.length > 0;
     return {
       connection,
       lpDevices,
       libusbPrinter,
+      windowsPrinters,
       network,
       canPrint,
       notes: canPrint
@@ -603,6 +630,7 @@ export class OrdersController {
     @CurrentUser() user: SessionUser,
     @Query('branchId') branchId: string,
     @Param('id') id: string,
+    @Req() req: Request,
     @Query('width') width?: string,
     @Query('drawer') drawer?: string,
     @Query() query: Record<string, string> = {},
@@ -640,7 +668,7 @@ export class OrdersController {
         taxId: order.branch.taxId,
       },
       order: {
-        ...toEscposOrder(order, overrides),
+        ...toEscposOrder(order, overrides, req.headers),
         verifactu: overrides.isProvisional
           ? null
           : await this.verifactu.qrForOrder(order.id),
@@ -652,7 +680,8 @@ export class OrdersController {
     });
     return this.sendJob(job, {
       ...order.branch,
-      printerComPort: (order.branch.printTemplate as any)?.bill?.comPort,
+      printerComPort: (order.branch.printTemplate as any)?.bill?.comPort ?? null,
+      printerName: (order.branch.printTemplate as any)?.bill?.printerName ?? null,
     });
   }
 
@@ -751,5 +780,80 @@ export class OrdersController {
     await this.branchAccess.assertAccess(user.restaurantId, branchId);
     const { sourceOrderId } = body as { sourceOrderId: string };
     return this.ordersService.mergeOrders(branchId, id, sourceOrderId);
+  }
+
+  @Auth('orders.create')
+  @Post(':id/cod')
+  async markCashOnDelivery(
+    @CurrentUser() user: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('id') id: string,
+    @Body()
+    body: {
+      customerId?: string;
+      guestName?: string;
+      deliveryPhone?: string;
+    },
+  ) {
+    await this.branchAccess.assertAccess(user.restaurantId, branchId);
+    return this.ordersService.markCashOnDelivery(branchId, id, body);
+  }
+
+  @Auth('orders.create')
+  @Post(':id/notify')
+  @UsePipes(new ZodValidationPipe(sendOrderNotificationSchema))
+  async notifyCustomer(
+    @CurrentUser() user: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('id') id: string,
+    @Body() body: SendOrderNotificationDto,
+    @Req() req: Request,
+  ) {
+    await this.branchAccess.assertAccess(user.restaurantId, branchId);
+    const order = await this.ordersService.getReceiptData(branchId, id);
+    const customerName = order.customer?.name || order.guestName || '';
+    const phone = order.deliveryPhone || order.customer?.phone || '';
+    const email = order.customer?.email || '';
+    const to =
+      body.to?.trim() || (body.channel === 'EMAIL' ? email : phone);
+    if (!to) {
+      throw new ForbiddenException(
+        body.channel === 'EMAIL'
+          ? 'Customer email address is required'
+          : 'Customer phone number is required',
+      );
+    }
+
+    const trackingUrl = buildDeliveryTrackingUrl(
+      order.id,
+      order.type,
+      req.headers,
+    );
+    const itemsSummary = order.items
+      .slice(0, 8)
+      .map((i) => `${i.quantity}x ${i.nameSnapshot}`)
+      .join(', ');
+    const message = [
+      customerName ? `Hi ${customerName},` : 'Hello,',
+      `Your order #${order.orderNumber} (${order.branch.restaurant.currency} ${Number(order.totalAmount).toFixed(2)}) at ${order.branch.restaurant.name} is confirmed.`,
+      itemsSummary ? `Items: ${itemsSummary}` : null,
+      trackingUrl ? `Track your live delivery status here:\n${trackingUrl}` : null,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    if (body.channel === 'WHATSAPP') {
+      await this.messaging.sendWhatsApp(branchId, { to, message });
+    } else if (body.channel === 'SMS') {
+      await this.messaging.sendSms(branchId, { to, message });
+    } else {
+      await this.messaging.sendEmail(branchId, {
+        to,
+        subject: `${order.branch.restaurant.name} — Order #${order.orderNumber}`,
+        text: message,
+      });
+    }
+
+    return { ok: true, channel: body.channel, to };
   }
 }

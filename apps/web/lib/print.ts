@@ -37,8 +37,7 @@ export function billQueryString(adj: BillQuery = {}): string {
   return s ? `&${s}` : "";
 }
 
-/** Browser print of the bill (open order) or receipt (paid order). Read-only. */
-export function openReceiptPrint(orderId: string, branchId: string, adj: BillQuery = {}) {
+function loadAndPrint(url: string) {
   const frame = getPrintFrame();
   frame.onload = () => {
     const win = frame.contentWindow;
@@ -50,21 +49,19 @@ export function openReceiptPrint(orderId: string, branchId: string, adj: BillQue
       win.postMessage("print", "*");
     }
   };
-  // Force a reload even if printing the same order twice in a row.
-  frame.src = `/api/v1/orders/${orderId}/receipt?branchId=${branchId}${billQueryString(adj)}&t=${Date.now()}`;
+  // Force a reload even if printing the same document twice in a row.
+  frame.src = url;
+}
+
+/** Browser print of the bill (open order) or receipt (paid order). Read-only. */
+export function openReceiptPrint(orderId: string, branchId: string, adj: BillQuery = {}) {
+  loadAndPrint(`/api/v1/orders/${orderId}/receipt?branchId=${branchId}${billQueryString(adj)}&t=${Date.now()}`);
 }
 
 export function openKotPrint(orderId: string, branchId: string) {
-  const frame = getPrintFrame();
-  frame.onload = () => {
-    const win = frame.contentWindow;
-    if (!win) return;
-    try {
-      win.focus();
-      win.print();
-    } catch {
-      win.postMessage("print", "*");
-    }
-  };
-  frame.src = `/api/v1/orders/${orderId}/kot?branchId=${branchId}&t=${Date.now()}`;
+  loadAndPrint(`/api/v1/orders/${orderId}/kot?branchId=${branchId}&t=${Date.now()}`);
+}
+
+export function openKdsTicketPrint(ticketId: string, branchId: string) {
+  loadAndPrint(`/api/v1/kds/tickets/${ticketId}/kot?branchId=${branchId}&t=${Date.now()}`);
 }

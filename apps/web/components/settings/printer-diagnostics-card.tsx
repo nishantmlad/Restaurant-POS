@@ -77,6 +77,24 @@ export function PrinterDiagnosticsCard() {
           {data.libusbPrinter && (
             <p className="text-xs text-muted-foreground">USB device: {data.libusbPrinter.id}</p>
           )}
+          {data.windowsPrinters && data.windowsPrinters.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Windows printers:{" "}
+              {data.windowsPrinters
+                .map((p) => {
+                  const status =
+                    p.portAvailable === false
+                      ? "Not connected"
+                      : p.isInError
+                        ? "Queue error"
+                        : p.isOffline
+                          ? "Offline"
+                          : "Ready";
+                  return `${p.name} (${p.port ? p.port.replace(/:$/, "") : "USB"} · ${status})`;
+                })
+                .join(" · ")}
+            </p>
+          )}
           {data.notes.map((note) => (
             <p key={note} className="text-xs text-muted-foreground">
               {note}
@@ -106,7 +124,55 @@ export function PrinterDiagnosticsCard() {
               ))}
             </div>
             {branch.printerConnection === "USB" && (
-              <div className="flex flex-col gap-1.5 pt-1 border-t border-border/80">
+              <div className="flex flex-col gap-2 pt-1 border-t border-border/80">
+                {data?.windowsPrinters && data.windowsPrinters.length > 0 && (
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs font-semibold">Windows Thermal Printer</Label>
+                      <span className="text-[10px] text-muted-foreground">
+                        Uses Windows Print Spooler RAW ESC/POS
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Button
+                        type="button"
+                        variant={!branch.printerName ? "default" : "outline"}
+                        size="sm"
+                        className="h-7 text-[11px] px-2.5"
+                        onClick={() => save({ printerName: null })}
+                      >
+                        Auto (Default)
+                      </Button>
+                      {data.windowsPrinters.map((wp) => {
+                        const isReady =
+                          wp.portAvailable !== false && !wp.isInError && !wp.isOffline;
+                        return (
+                          <Button
+                            key={wp.name}
+                            type="button"
+                            variant={branch.printerName === wp.name ? "default" : "outline"}
+                            size="sm"
+                            className="h-7 text-[11px] px-2.5 gap-1.5"
+                            onClick={() =>
+                              save({
+                                printerName: wp.name,
+                                printerComPort: wp.port ? wp.port.replace(/:$/, "") : null,
+                              })
+                            }
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                isReady ? "bg-emerald-500" : "bg-amber-500/70"
+                              }`}
+                            />
+                            {wp.name}
+                            {wp.port ? ` (${wp.port.replace(/:$/, "")})` : ""}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
                 <div className="flex items-center justify-between">
                   <Label htmlFor="printer-com-port" className="text-xs font-semibold">
                     Counter Bluetooth / Serial COM Port
@@ -128,7 +194,7 @@ export function PrinterDiagnosticsCard() {
                     className="h-8 text-xs font-mono max-w-[140px]"
                   />
                   <div className="flex items-center gap-1">
-                    {["Auto", "COM7", "COM6", "COM8", "COM3"].map((p) => (
+                    {["Auto", "COM7", "COM6", "COM5", "COM8"].map((p) => (
                       <Button
                         key={p}
                         type="button"

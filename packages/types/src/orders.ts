@@ -86,6 +86,7 @@ export type DeliveryZoneUpdateDto = z.infer<typeof deliveryZoneUpdateSchema>;
 export const assignDriverSchema = z.object({ driverId: z.string().min(1) });
 export const deliveryStatusUpdateSchema = z.object({
   status: deliveryStatusSchema,
+  collectCash: z.boolean().optional(),
 });
 
 export const createOrderSchema = z.object({
@@ -159,6 +160,8 @@ export type BillPreviewDto = z.infer<typeof billPreviewSchema>;
 export const checkoutSchema = z.object({
   ...billAdjustmentFields,
   customerId: z.string().optional(),
+  guestName: z.string().trim().min(1).max(80).optional(),
+  deliveryPhone: z.string().trim().min(6).max(20).optional(),
   giftCardCode: z.string().optional(),
   payments: z
     .array(
@@ -220,6 +223,8 @@ export const updateOrderSchema = z
     tableId: z.string().min(1).optional(),
     guestName: z.string().trim().max(80).nullable().optional(),
     guestCount: z.number().int().min(1).max(100).nullable().optional(),
+    deliveryPhone: z.string().trim().max(20).nullable().optional(),
+    deliveryAddress: z.string().trim().max(300).nullable().optional(),
     notes: z.string().trim().max(500).nullable().optional(),
     customerId: z.string().min(1).nullable().optional(),
   })

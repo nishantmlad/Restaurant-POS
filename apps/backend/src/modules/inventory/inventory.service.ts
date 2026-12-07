@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -504,5 +505,307 @@ export class InventoryService {
       }),
     ]);
     return { tracked, untracked, problems };
+  }
+
+  /**
+   * Evaluates real-time recipe and direct stock availability for menu items in a branch.
+   * Returns a map of menuItemId -> { isOutOfStock: boolean; reason?: string; portionsAvailable?: number }
+   */
+  async getStockAvailability(
+    branchId: string,
+    menuItemIds?: string[],
+  ): Promise<Map<string, { isOutOfStock: boolean; reason?: string; portionsAvailable?: number }>> {
+    const results = new Map<string, { isOutOfStock: boolean; reason?: string; portionsAvailable?: number }>();
+
+    // 1. Fetch all ingredients for the branch
+    const ingredients = await this.prisma.ingredient.findMany({
+      where: { branchId },
+      select: { id: true, name: true, currentStock: true, unit: true, isActive: true },
+    });
+    const ingMap = new Map(
+      ingredients.map((i) => [
+        i.id,
+        {
+          id: i.id,
+          name: i.name,
+          stock: Number(i.currentStock),
+          unit: i.unit,
+          isActive: i.isActive,
+        },
+      ]),
+    );
+
+    // 2. Fetch menu items
+    const items = await this.prisma.menuItem.findMany({
+      where: { branchId, ...(menuItemIds?.length ? { id: { in: menuItemIds } } : {}) },
+      select: {
+        id: true,
+        name: true,
+        isActive: true,
+        isCombo: true,
+        inventoryTracking: true,
+        stockIngredientId: true,
+        stockQuantityPerSale: true,
+        recipeLines: {
+          select: {
+            ingredientId: true,
+            quantity: true,
+          },
+        },
+        comboComponents: {
+          select: {
+            componentItemId: true,
+            quantity: true,
+          },
+        },
+      },
+    });
+
+    // Handle combo child items if needed
+    const childComponentIds = items.flatMap((i) => i.comboComponents.map((c) => c.componentItemId));
+    const missingChildIds = childComponentIds.filter((cid) => !items.some((it) => it.id === cid));
+    if (missingChildIds.length > 0) {
+      const extraItems = await this.prisma.menuItem.findMany({
+        where: { id: { in: missingChildIds }, branchId },
+        select: {
+          id: true,
+          name: true,
+          isActive: true,
+          isCombo: true,
+          inventoryTracking: true,
+          stockIngredientId: true,
+          stockQuantityPerSale: true,
+          recipeLines: {
+            select: {
+              ingredientId: true,
+              quantity: true,
+            },
+          },
+          comboComponents: {
+            select: {
+              componentItemId: true,
+              quantity: true,
+            },
+          },
+        },
+      });
+      items.push(...extraItems);
+    }
+
+    const itemsById = new Map(items.map((i) => [i.id, i]));
+
+    // Evaluate regular (non-combo) items first
+    for (const item of items) {
+      if (item.isCombo) continue;
+
+      if (!item.isActive) {
+        results.set(item.id, { isOutOfStock: true, reason: 'Item is inactive', portionsAvailable: 0 });
+        continue;
+      }
+
+      if (item.inventoryTracking === 'NONE') {
+        results.set(item.id, { isOutOfStock: false, portionsAvailable: Infinity });
+        continue;
+      }
+
+      if (item.inventoryTracking === 'DIRECT') {
+        if (!item.stockIngredientId) {
+          results.set(item.id, { isOutOfStock: false, portionsAvailable: Infinity });
+          continue;
+        }
+        const ing = ingMap.get(item.stockIngredientId);
+        if (!ing || !ing.isActive) {
+          results.set(item.id, {
+            isOutOfStock: true,
+            reason: `${ing?.name ?? 'Stock item'} is unavailable`,
+            portionsAvailable: 0,
+          });
+          continue;
+        }
+        const needed = Number(item.stockQuantityPerSale || 1);
+        if (ing.stock < needed || ing.stock <= 0) {
+          results.set(item.id, {
+            isOutOfStock: true,
+            reason: `${ing.name} is out of stock (${ing.stock} ${ing.unit})`,
+            portionsAvailable: 0,
+          });
+        } else {
+          const portions = Math.floor(ing.stock / needed);
+          results.set(item.id, { isOutOfStock: portions <= 0, portionsAvailable: portions });
+        }
+        continue;
+      }
+
+      if (item.inventoryTracking === 'RECIPE') {
+        if (item.recipeLines.length === 0) {
+          results.set(item.id, { isOutOfStock: false, portionsAvailable: Infinity });
+          continue;
+        }
+
+        let minPortions = Infinity;
+        let depletedReason: string | undefined;
+
+        for (const line of item.recipeLines) {
+          const ing = ingMap.get(line.ingredientId);
+          if (!ing || !ing.isActive) {
+            minPortions = 0;
+            depletedReason = `${ing?.name ?? 'Ingredient'} is unavailable`;
+            break;
+          }
+          const req = Number(line.quantity);
+          if (req <= 0) continue;
+
+          if (ing.stock < req || ing.stock <= 0) {
+            minPortions = 0;
+            depletedReason = `${ing.name} is out of stock (${ing.stock} ${ing.unit})`;
+            break;
+          }
+          const portions = Math.floor(ing.stock / req);
+          if (portions < minPortions) {
+            minPortions = portions;
+          }
+        }
+
+        if (minPortions <= 0) {
+          results.set(item.id, {
+            isOutOfStock: true,
+            reason: depletedReason,
+            portionsAvailable: 0,
+          });
+        } else {
+          results.set(item.id, {
+            isOutOfStock: false,
+            portionsAvailable: minPortions,
+          });
+        }
+      }
+    }
+
+    // Now evaluate combos based on their components
+    for (const item of items) {
+      if (!item.isCombo) continue;
+
+      if (!item.isActive) {
+        results.set(item.id, { isOutOfStock: true, reason: 'Item is inactive', portionsAvailable: 0 });
+        continue;
+      }
+
+      let comboOutOfStock = false;
+      let comboReason: string | undefined;
+      let minComboPortions = Infinity;
+
+      for (const comp of item.comboComponents) {
+        const compStatus = results.get(comp.componentItemId);
+        const compItem = itemsById.get(comp.componentItemId);
+        if (!compStatus || compStatus.isOutOfStock) {
+          comboOutOfStock = true;
+          comboReason = `${compItem?.name ?? 'Component'} is out of stock`;
+          minComboPortions = 0;
+          break;
+        }
+        const needed = comp.quantity;
+        const available = compStatus.portionsAvailable ?? Infinity;
+        const possible = Math.floor(available / needed);
+        if (possible < minComboPortions) minComboPortions = possible;
+        if (possible <= 0) {
+          comboOutOfStock = true;
+          comboReason = `${compItem?.name ?? 'Component'} has insufficient stock`;
+          break;
+        }
+      }
+
+      results.set(item.id, {
+        isOutOfStock: comboOutOfStock,
+        reason: comboReason,
+        portionsAvailable: comboOutOfStock ? 0 : minComboPortions,
+      });
+    }
+
+    return results;
+  }
+
+  /**
+   * Asserts that the requested items and quantities in an order can be fulfilled
+   * by the current stock of all direct ingredients and recipes.
+   * Throws ConflictException with code 'ITEM_UNAVAILABLE' if any ingredient is short.
+   */
+  async assertStockAvailable(
+    branchId: string,
+    lines: { menuItemId: string; quantity: number }[],
+  ): Promise<void> {
+    if (lines.length === 0) return;
+
+    const plan = await this.planFor(this.prisma, lines);
+    if (plan.needs.size === 0) return;
+
+    const ingredientIds = [...plan.needs.keys()];
+    const ingredients = await this.prisma.ingredient.findMany({
+      where: { id: { in: ingredientIds }, branchId },
+      select: { id: true, name: true, currentStock: true, unit: true, isActive: true },
+    });
+    const ingMap = new Map(ingredients.map((i) => [i.id, i]));
+
+    const shortages: {
+      ingredientId: string;
+      name: string;
+      needed: number;
+      available: number;
+      unit: string;
+    }[] = [];
+
+    for (const [ingredientId, needed] of plan.needs) {
+      if (needed <= 0) continue;
+      const ing = ingMap.get(ingredientId);
+      const available = ing ? Number(ing.currentStock) : 0;
+      if (!ing || !ing.isActive || available < needed || available <= 0) {
+        shortages.push({
+          ingredientId,
+          name: ing?.name ?? 'Ingredient',
+          needed,
+          available,
+          unit: ing?.unit ?? '',
+        });
+      }
+    }
+
+    if (shortages.length > 0) {
+      // Find which requested menu item lines consume these depleted ingredients
+      const itemRows = await this.prisma.menuItem.findMany({
+        where: { id: { in: lines.map((l) => l.menuItemId) } },
+        include: { recipeLines: true },
+      });
+      const shortIngredientIds = new Set(shortages.map((s) => s.ingredientId));
+      const affectedItemIds: string[] = [];
+      const affectedNames: string[] = [];
+
+      for (const item of itemRows) {
+        let isAffected = false;
+        if (item.stockIngredientId && shortIngredientIds.has(item.stockIngredientId)) {
+          isAffected = true;
+        } else if (item.recipeLines.some((r) => shortIngredientIds.has(r.ingredientId))) {
+          isAffected = true;
+        }
+        if (isAffected) {
+          affectedItemIds.push(item.id);
+          affectedNames.push(item.name);
+        }
+      }
+
+      const shortageDescriptions = shortages
+        .map((s) => `${s.name} (${s.available} ${s.unit} in stock, requires ${s.needed} ${s.unit})`)
+        .join(', ');
+
+      const message =
+        affectedNames.length > 0
+          ? `${affectedNames.join(', ')} cannot be ordered because ingredients are depleted: ${shortageDescriptions}`
+          : `Insufficient stock for order: ${shortageDescriptions}`;
+
+      throw new ConflictException({
+        statusCode: 409,
+        code: 'ITEM_UNAVAILABLE',
+        message,
+        unavailableItemIds: [...new Set(affectedItemIds)],
+      });
+    }
   }
 }

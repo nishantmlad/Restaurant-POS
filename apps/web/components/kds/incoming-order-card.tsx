@@ -1,5 +1,6 @@
 "use client";
 
+import { formatTokenLabel } from "@nodedr-restaurant/types";
 import { Check, Clock, Globe, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,7 @@ export function IncomingOrderCard({ order, branchId }: { order: IncomingOrder; b
         <div>
           <div className="flex items-center gap-2">
             <span className="rounded-md bg-primary/15 px-1.5 py-0.5 text-xs font-bold text-primary">
-              Token #{(order as any).dailyToken ?? order.orderNumber.split("-").pop()}
+              Token {formatTokenLabel((order as any).dailyToken, order.orderNumber) ?? `#${order.orderNumber.split("-").pop()}`}
             </span>
             <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
               #{order.orderNumber}

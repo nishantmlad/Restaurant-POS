@@ -145,6 +145,7 @@ model Branch {
   printerHost         String?
   printerPort         Int     @default(9100)
   printTemplate       Json?
+  messagingConfig     Json?
 
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())

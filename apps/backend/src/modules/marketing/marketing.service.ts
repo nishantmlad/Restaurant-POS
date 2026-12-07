@@ -14,6 +14,7 @@ import { BranchTimeService } from '../../common/services/branch-time.service';
 import { localMinuteAndDay } from '../../common/time';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
+import { MessagingService } from '../messaging/messaging.service';
 import { WebhooksService } from '../webhooks/webhooks.service';
 import {
   discountAmount,
@@ -39,6 +40,7 @@ export class MarketingService {
     private readonly prisma: PrismaService,
     private readonly time: BranchTimeService,
     private readonly email: EmailService,
+    private readonly messaging: MessagingService,
     private readonly webhooks: WebhooksService,
   ) {}
 
@@ -322,25 +324,52 @@ export class MarketingService {
     if (reserved.count === 0)
       throw new BadRequestException('This campaign is already being sent');
 
+    const msgStatus = await this.messaging.getStatus(branchId);
     let result: { sent: number; failed: number };
     if (campaign.channel === 'EMAIL') {
-      if (!this.email.isConfigured())
+      if (!msgStatus.emailEnabled)
         throw await this.releaseAndFail(
           campaign.id,
-          'Email is not set up on this server (SMTP_URL / SMTP_FROM)',
+          'Email integration is not enabled (Settings > Messaging)',
         );
       const restaurant = await this.prisma.branch.findUnique({
         where: { id: branchId },
         select: { restaurant: { select: { name: true } } },
       });
       const footer = `\n\n—\nYou are receiving this because you are a customer of ${restaurant?.restaurant.name ?? 'our restaurant'}. Reply to this email to stop receiving offers.`;
-      result = await this.email.sendEach(
+      result = await this.messaging.sendEmailBatch(
+        branchId,
         recipients.map((r) => ({
           to: r.contact,
           subject: campaign.name,
           text: campaign.message + footer,
         })),
       );
+    } else if (
+      (campaign.channel === 'WHATSAPP' && msgStatus.whatsappEnabled) ||
+      (campaign.channel === 'SMS' && msgStatus.smsEnabled)
+    ) {
+      let sent = 0;
+      let failed = 0;
+      for (const r of recipients) {
+        try {
+          if (campaign.channel === 'WHATSAPP') {
+            await this.messaging.sendWhatsApp(branchId, {
+              to: r.contact,
+              message: campaign.message,
+            });
+          } else {
+            await this.messaging.sendSms(branchId, {
+              to: r.contact,
+              message: campaign.message,
+            });
+          }
+          sent++;
+        } catch {
+          failed++;
+        }
+      }
+      result = { sent, failed };
     } else {
       const hasHook = await this.webhooks.hasSubscriber(
         branchId,
@@ -349,7 +378,7 @@ export class MarketingService {
       if (!hasHook)
         throw await this.releaseAndFail(
           campaign.id,
-          `Sending ${campaign.channel === 'SMS' ? 'SMS' : 'WhatsApp'} needs a webhook subscribed to "campaign.message" (Settings > Webhooks) connected to your messaging service`,
+          `Enable ${campaign.channel === 'SMS' ? 'SMS' : 'WhatsApp'} in Settings > Messaging, or subscribe a webhook to "campaign.message" in Settings > Webhooks`,
         );
       for (const r of recipients) {
         await this.webhooks.emitForBranch(branchId, 'campaign.message', {

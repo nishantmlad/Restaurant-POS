@@ -252,6 +252,7 @@ export function KioskApp({ token }: { token: string }) {
           void submit();
         }}
         onCancel={() => setPaymentSession(null)}
+        onReset={reset}
       />
     );
   } else if (state.step === "welcome" || !menu) {

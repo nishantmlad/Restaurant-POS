@@ -1,5 +1,6 @@
 "use client";
 
+import { formatTokenLabel } from "@nodedr-restaurant/types";
 import {
   AlertCircle,
   ArrowRight,
@@ -19,6 +20,7 @@ import {
   Search,
   ShoppingBag,
   Sparkles,
+  Store,
   Trash2,
   User,
   Utensils,
@@ -129,13 +131,52 @@ export default function OrdersPage() {
   const filteredOrders = useMemo(() => {
     if (!currentOrders) return [];
     if (!searchQuery.trim()) return currentOrders;
-    const q = searchQuery.toLowerCase().trim();
+    const rawQ = searchQuery.toLowerCase().trim();
+    const cleanQ = rawQ.replace(/^[#\s]+/, "").trim();
+    const tokenQueryNumber = rawQ.replace(/^token\s*#?/i, "").replace(/^#/, "").trim();
+
     return currentOrders.filter((o) => {
       const name = (o.guestName ?? o.customer?.name ?? "").toLowerCase();
       const num = o.orderNumber.toLowerCase();
+      const numWithHash = `#${num}`;
+      const numSuffix = (num.split("-").pop() ?? "").toLowerCase();
       const tbl = o.table ? String(o.table.number || o.table.name || "").toLowerCase() : "";
       const items = o.items.map((i) => i.nameSnapshot.toLowerCase()).join(" ");
-      return num.includes(q) || name.includes(q) || tbl.includes(q) || items.includes(q);
+
+      // Token matching: dailyToken (e.g. 6, #6, Token #6, 06)
+      const tokenVal = (o as any).dailyToken != null ? String((o as any).dailyToken) : "";
+      const tokenPadded = tokenVal ? tokenVal.padStart(2, "0") : "";
+      const tokenWithHash = tokenVal ? `#${tokenVal}` : "";
+      const tokenWithPaddedHash = tokenPadded ? `#${tokenPadded}` : "";
+      const tokenFull = tokenVal ? `token #${tokenVal}` : "";
+      const tokenFullNoHash = tokenVal ? `token ${tokenVal}` : "";
+
+      const matchToken =
+        tokenVal !== "" &&
+        (rawQ === tokenVal ||
+          cleanQ === tokenVal ||
+          rawQ === tokenWithHash ||
+          rawQ === tokenPadded ||
+          cleanQ === tokenPadded ||
+          rawQ === tokenWithPaddedHash ||
+          rawQ === tokenFull ||
+          rawQ === tokenFullNoHash ||
+          tokenFull.includes(rawQ) ||
+          tokenFullNoHash.includes(rawQ) ||
+          (tokenQueryNumber !== "" && (tokenQueryNumber === tokenVal || tokenQueryNumber === tokenPadded)));
+
+      const matchNum =
+        num.includes(rawQ) ||
+        (cleanQ !== "" && num.includes(cleanQ)) ||
+        numWithHash.includes(rawQ) ||
+        (cleanQ !== "" && numSuffix.includes(cleanQ)) ||
+        (cleanQ !== "" && parseInt(numSuffix, 10).toString() === cleanQ);
+
+      const matchName = name.includes(rawQ) || (cleanQ !== "" && name.includes(cleanQ));
+      const matchTable = tbl.includes(rawQ) || (cleanQ !== "" && tbl.includes(cleanQ));
+      const matchItems = items.includes(rawQ) || (cleanQ !== "" && items.includes(cleanQ));
+
+      return matchToken || matchNum || matchName || matchTable || matchItems;
     });
   }, [currentOrders, searchQuery]);
 
@@ -667,6 +708,14 @@ function getKitchenStatusBadge(order: ManagedOrder) {
   }
 
   // Fallback for orders with no KOT tickets
+  if (!isPaid && order.type === "KIOSK" && kotStatuses.length === 0) {
+    return (
+      <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 font-semibold text-[11px] px-2 py-0.5">
+        <Store className="h-3 w-3 mr-1" /> Awaiting Payment at Counter
+      </Badge>
+    );
+  }
+
   if (isPaid) {
     return (
       <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-semibold text-[11px] px-2 py-0.5">
@@ -735,7 +784,7 @@ function OrderCard({
             )}
             {(order as any).dailyToken != null && (
               <Badge className="bg-primary/20 text-primary hover:bg-primary/25 border-0 font-extrabold text-xs px-2 py-0.5">
-                Token #{(order as any).dailyToken}
+                Token {formatTokenLabel((order as any).dailyToken, order.orderNumber)}
               </Badge>
             )}
             <span className="text-base font-black tracking-tight text-foreground">
@@ -955,7 +1004,7 @@ function OrderRow({
           <div className="flex flex-wrap items-center gap-2">
             {(order as any).dailyToken != null && (
               <Badge className="bg-primary/20 text-primary hover:bg-primary/25 border-0 font-extrabold text-[11px] px-1.5 py-0">
-                Token #{(order as any).dailyToken}
+                Token {formatTokenLabel((order as any).dailyToken, order.orderNumber)}
               </Badge>
             )}
             <span className="text-sm font-bold text-foreground">#{order.orderNumber}</span>

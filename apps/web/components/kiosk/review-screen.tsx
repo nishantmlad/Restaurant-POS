@@ -1,5 +1,6 @@
 "use client";
 
+import { formatTokenNumber } from "@nodedr-restaurant/types";
 import { ArrowLeft, CheckCircle2, PartyPopper, Printer, QrCode, RefreshCw, Sparkles, Store, WifiOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n/context";
@@ -234,11 +235,7 @@ export function DoneScreen({
     setPrintState(ok ? "idle" : "unavailable");
   };
 
-  const tokenNumber = confirmation?.dailyToken != null
-    ? String(confirmation.dailyToken).padStart(2, "0")
-    : confirmation?.orderNumber
-      ? confirmation.orderNumber.split("-").pop()
-      : "----";
+  const tokenNumber = formatTokenNumber(confirmation?.dailyToken, confirmation?.orderNumber) ?? "----";
   const orderNumFull = confirmation?.orderNumber || "----";
   const totalDisplay = fmt(confirmation?.totalAmount ?? 0);
 

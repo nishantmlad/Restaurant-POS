@@ -47,6 +47,8 @@
   "kiosk.menu.searchNone": "No hay resultados para «{query}»",
   "kiosk.menu.clearSearch": "Borrar búsqueda",
   "kiosk.menu.add": "Añadir",
+  "kiosk.menu.outOfStock": "Agotado",
+  "kiosk.menu.soldOut": "Agotado",
   "kiosk.menu.categories": "Categorías",
   "kiosk.menu.empty.title": "No hay productos disponibles ahora mismo",
   "kiosk.menu.empty.body": "Por favor, pide ayuda al personal.",

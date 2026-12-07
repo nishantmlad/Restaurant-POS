@@ -10,12 +10,14 @@ import type {
 } from '@nodedr-restaurant/types';
 import { AuditService } from '../../audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { InventoryService } from '../inventory/inventory.service';
 
 @Injectable()
 export class MenuService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly inventory?: InventoryService,
   ) {}
 
   // --- Categories ---------------------------------------------------------
@@ -81,8 +83,8 @@ export class MenuService {
 
   // --- Menu items -----------------------------------------------------------
 
-  listItems(branchId: string, categoryId?: string) {
-    return this.prisma.menuItem.findMany({
+  async listItems(branchId: string, categoryId?: string) {
+    const items = await this.prisma.menuItem.findMany({
       where: { branchId, ...(categoryId ? { categoryId } : {}) },
       orderBy: { sortOrder: 'asc' },
       include: {
@@ -93,6 +95,19 @@ export class MenuService {
         },
       },
     });
+
+    if (this.inventory) {
+      const stockMap = await this.inventory.getStockAvailability(
+        branchId,
+        items.map((i) => i.id),
+      );
+      return items.map((item) => ({
+        ...item,
+        isOutOfStock: stockMap.get(item.id)?.isOutOfStock ?? false,
+      }));
+    }
+
+    return items;
   }
 
   async getItem(branchId: string, id: string) {

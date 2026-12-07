@@ -1,6 +1,8 @@
 "use client";
 
+import { formatTokenLabel } from "@nodedr-restaurant/types";
 import { ApiError } from "@/lib/api";
+import { openKdsTicketPrint } from "@/lib/print";
 import { Flame, Globe, Printer, Star, Timer, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { StatusNote, useNoteToast } from "@/components/ui/status-note";
@@ -115,7 +117,7 @@ export function TicketCard({ ticket, branchId }: { ticket: KotTicket; branchId: 
         <div>
           <div className="flex items-center gap-2">
             <span className="rounded-md bg-primary/15 px-1.5 py-0.5 text-xs font-bold text-primary">
-              Token #{ticket.order.dailyToken ?? ticket.order.orderNumber.split("-").pop()}
+              Token {formatTokenLabel(ticket.order.dailyToken, ticket.order.orderNumber) ?? `#${ticket.order.orderNumber.split("-").pop()}`}
             </span>
             <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
               #{ticket.order.orderNumber}
@@ -221,7 +223,21 @@ export function TicketCard({ ticket, branchId }: { ticket: KotTicket; branchId: 
           title={ticket.printedCount > 0 ? "Reprint ticket (marked REPRINT)" : "Print ticket"}
           aria-label={ticket.printedCount > 0 ? "Reprint ticket" : "Print ticket"}
           disabled={reprint.isPending}
-          onClick={() =>
+          onClick={() => {
+            if (!branchId) return;
+            const fallbackToBrowser = (err?: unknown) => {
+              openKdsTicketPrint(ticket.id, branchId);
+              const reason =
+                err instanceof ApiError && err.message
+                  ? err.message
+                  : "No thermal printer connected";
+              toast.info(`${reason} — opened browser print.`, {
+                action: {
+                  label: "Print again",
+                  onClick: () => openKdsTicketPrint(ticket.id, branchId),
+                },
+              });
+            };
             reprint.mutate(
               { id: ticket.id, reprint: ticket.printedCount > 0 },
               {
@@ -229,11 +245,26 @@ export function TicketCard({ ticket, branchId }: { ticket: KotTicket; branchId: 
                   toast.success(
                     ticket.printedCount > 0 ? "Reprint sent to the kitchen printer" : "Ticket sent to the kitchen printer",
                   ),
-                onError: (err) =>
-                  toast.error(err instanceof ApiError ? err.message : "Could not print the ticket"),
+                onError: (err) => {
+                  if (err instanceof ApiError && err.code === "ALREADY_PRINTED") {
+                    reprint.mutate(
+                      { id: ticket.id, reprint: true },
+                      {
+                        onSuccess: () => toast.success("Reprint sent to the kitchen printer"),
+                        onError: (reprintErr) => fallbackToBrowser(reprintErr),
+                      },
+                    );
+                    return;
+                  }
+                  if (!(err instanceof ApiError) || err.status >= 500 || err.status === 404) {
+                    fallbackToBrowser(err);
+                    return;
+                  }
+                  toast.error(err.message);
+                },
               },
-            )
-          }
+            );
+          }}
         >
           <Printer className="h-4 w-4" />
         </Button>

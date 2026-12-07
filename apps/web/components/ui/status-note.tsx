@@ -81,7 +81,7 @@ export function useNoteToast() {
   const toast = useMemo(
     () => ({
       success: (text: string) => show("success", text),
-      error: (text: string) => show("error", text),
+      error: (text: string, opts?: { action?: Note["action"] }) => show("error", text, opts?.action),
       warning: (text: string) => show("warning", text),
       info: (text: string, opts?: { action?: Note["action"] }) => show("info", text, opts?.action),
     }),

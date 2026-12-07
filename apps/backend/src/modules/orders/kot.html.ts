@@ -6,7 +6,7 @@
 // tax noise — different enough from a receipt that a shared template with
 // conditionals would be harder to read than two small, honest ones.
 
-import type { KotTemplateDto } from '@nodedr-restaurant/types';
+import { formatTokenNumber, type KotTemplateDto } from '@nodedr-restaurant/types';
 
 function esc(value: string | number | null | undefined): string {
   return String(value ?? '').replace(
@@ -20,10 +20,12 @@ function esc(value: string | number | null | undefined): string {
 
 interface KotOrder {
   orderNumber: string;
+  dailyToken?: number | null;
   type: string;
   createdAt: Date;
   table: { label: string } | null;
   customer: { name: string } | null;
+  notes?: string | null;
   items: {
     nameSnapshot: string;
     quantity: number;
@@ -35,10 +37,12 @@ interface KotOrder {
 export function buildKotHtml({
   branchName,
   order,
+  ticket,
   template,
 }: {
   branchName: string;
   order: KotOrder;
+  ticket?: { number: string; station?: string | null; reprint?: number };
   template?: KotTemplateDto | null;
 }): string {
   const dateStr = new Date(order.createdAt).toLocaleString();
@@ -81,6 +85,8 @@ export function buildKotHtml({
     })
     .join('');
 
+  const tokenDisplay = formatTokenNumber(order.dailyToken, order.orderNumber);
+
   return `<!doctype html>
 <html>
 <head>
@@ -115,13 +121,17 @@ export function buildKotHtml({
   </script>
   <div class="kot">
     <h1>Kitchen order</h1>
+    ${ticket?.reprint ? `<p class="center" style="font-weight:900;font-size:15px;">*** REPRINT #${ticket.reprint} ***</p>` : ''}
     <p class="center muted">${esc(branchName)}</p>
+    ${ticket ? `<p class="center muted">Ticket ${esc(ticket.number)}${ticket.station ? ` · ${esc(ticket.station)}` : ''}</p>` : ''}
+    ${tokenDisplay ? `<hr class="rule"><p class="center" style="font-size:18px;font-weight:900;margin:2px 0;">TOKEN: #${esc(tokenDisplay)}</p>` : ''}
     <hr class="rule">
     <p class="muted">
       ${esc(dateStr)}<br>
       ${showOrderNumber ? `Order: #${esc(order.orderNumber)} · ${esc(order.type.replace('_', ' '))}` : esc(order.type.replace('_', ' '))}
       ${order.table && showTable ? `<br><strong style="font-size: 16px;">Table: ${esc(order.table.label)}</strong>` : ''}
       ${order.customer && showCustomer ? `<br>Guest: ${esc(order.customer.name)}` : ''}
+      ${order.notes ? `<br><strong>ORDER NOTE: ${esc(order.notes)}</strong>` : ''}
     </p>
     <hr class="rule">
     <table>

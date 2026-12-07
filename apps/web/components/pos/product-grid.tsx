@@ -112,44 +112,67 @@ export function ProductGrid({
           <div className="grid flex-1 auto-rows-min grid-cols-2 gap-2.5 sm:gap-3 overflow-y-auto pb-4 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 pr-1">
             {isLoading &&
               Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-2xl" />)}
-            {filtered?.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => onSelect(item)}
-                className="group flex min-h-24 sm:min-h-28 flex-col justify-between rounded-xl sm:rounded-2xl border border-border/80 bg-card p-3 sm:p-3.5 text-left shadow-xs transition-all hover:border-primary/50 hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] active:translate-y-0"
-              >
-                <div className="flex flex-col gap-1.5 w-full">
-                  <div className="flex items-center justify-between gap-1">
+            {filtered?.map((item) => {
+              const isOutOfStock = Boolean(item.isOutOfStock);
+              return (
+                <button
+                  key={item.id}
+                  disabled={isOutOfStock}
+                  onClick={() => !isOutOfStock && onSelect(item)}
+                  className={cn(
+                    "group relative flex min-h-24 sm:min-h-28 flex-col justify-between rounded-xl sm:rounded-2xl border border-border/80 bg-card p-3 sm:p-3.5 text-left shadow-xs transition-all",
+                    isOutOfStock
+                      ? "opacity-50 bg-muted/40 cursor-not-allowed border-dashed"
+                      : "hover:border-primary/50 hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] active:translate-y-0",
+                  )}
+                >
+                  <div className="flex flex-col gap-1.5 w-full">
+                    <div className="flex items-center justify-between gap-1">
+                      <span
+                        className={cn(
+                          "h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full shrink-0",
+                          item.isVeg ? "bg-emerald-500 ring-2 ring-emerald-500/20" : "bg-red-500 ring-2 ring-red-500/20",
+                        )}
+                        title={item.isVeg ? "Vegetarian" : "Non-Vegetarian"}
+                      />
+                      {isOutOfStock ? (
+                        <span className="text-[10px] font-bold text-destructive bg-destructive/15 px-1.5 py-0.2 rounded-md uppercase">
+                          Out of Stock
+                        </span>
+                      ) : item.modifierGroups && item.modifierGroups.length > 0 ? (
+                        <span className="text-[10px] font-medium text-primary bg-primary/10 px-1.5 py-0.2 rounded-md">
+                          Custom
+                        </span>
+                      ) : null}
+                    </div>
                     <span
                       className={cn(
-                        "h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full shrink-0",
-                        item.isVeg ? "bg-emerald-500 ring-2 ring-emerald-500/20" : "bg-red-500 ring-2 ring-red-500/20",
+                        "text-xs sm:text-sm font-bold leading-snug line-clamp-2 transition-colors",
+                        isOutOfStock ? "text-muted-foreground line-through" : "text-foreground group-hover:text-primary",
                       )}
-                      title={item.isVeg ? "Vegetarian" : "Non-Vegetarian"}
-                    />
-                    {item.modifierGroups && item.modifierGroups.length > 0 && (
-                      <span className="text-[10px] font-medium text-primary bg-primary/10 px-1.5 py-0.2 rounded-md">
-                        Custom
+                    >
+                      {item.name}
+                    </span>
+                  </div>
+
+                  <div className="flex w-full items-baseline justify-between gap-1.5 pt-2 border-t border-border/40 mt-2">
+                    <span
+                      className={cn(
+                        "text-xs sm:text-sm font-black tabular-nums",
+                        isOutOfStock ? "text-muted-foreground" : "text-foreground",
+                      )}
+                    >
+                      {formatCurrency(item.price)}
+                    </span>
+                    {item.halfPrice != null && (
+                      <span className="text-[10px] sm:text-[11px] font-medium tabular-nums text-muted-foreground bg-secondary/70 px-1.5 py-0.5 rounded-md shrink-0">
+                        Half {formatCurrency(item.halfPrice)}
                       </span>
                     )}
                   </div>
-                  <span className="text-xs sm:text-sm font-bold leading-snug text-foreground line-clamp-2 group-hover:text-primary transition-colors">
-                    {item.name}
-                  </span>
-                </div>
-
-                <div className="flex w-full items-baseline justify-between gap-1.5 pt-2 border-t border-border/40 mt-2">
-                  <span className="text-xs sm:text-sm font-black tabular-nums text-foreground">
-                    {formatCurrency(item.price)}
-                  </span>
-                  {item.halfPrice != null && (
-                    <span className="text-[10px] sm:text-[11px] font-medium tabular-nums text-muted-foreground bg-secondary/70 px-1.5 py-0.5 rounded-md shrink-0">
-                      Half {formatCurrency(item.halfPrice)}
-                    </span>
-                  )}
-                </div>
-              </button>
-            ))}
+                </button>
+              );
+            })}
             {filtered?.length === 0 && !isLoading && (
               <p className="col-span-full py-12 text-center text-sm text-muted-foreground">
                 {search ? <>No items match &quot;{search}&quot;</> : "No items in this category yet"}

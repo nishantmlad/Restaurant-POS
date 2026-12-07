@@ -6,9 +6,11 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   UsePipes,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import {
   kotItemStatusUpdateSchema,
   rejectKotSchema,
@@ -185,5 +187,18 @@ export class KdsController {
   ) {
     await this.branchAccess.assertAccess(user.restaurantId, branchId);
     return this.kdsService.print(branchId, id, true);
+  }
+
+  @Auth('kds.manage')
+  @Get('tickets/:id/kot')
+  async kotHtml(
+    @CurrentUser() user: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('id') id: string,
+    @Res() res: Response,
+  ) {
+    await this.branchAccess.assertAccess(user.restaurantId, branchId);
+    const html = await this.kdsService.getKotHtml(branchId, id);
+    res.type('html').send(html);
   }
 }

@@ -2,10 +2,15 @@
 
 import type {
   BranchSettingsDto,
+  DevMessageLog,
+  MaskedMessagingSettings,
+  MessagingSettingsDto,
+  MessagingStatus,
   PrintTemplateDto,
   RestaurantSettingsDto,
   TaxMode,
   TaxRegime,
+  TestMessagingDto,
 } from "@nodedr-restaurant/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -46,6 +51,7 @@ export interface BranchSettings {
   printerHost: string | null;
   printerPort: number;
   printerComPort?: string | null;
+  printerName?: string | null;
   printTemplate?: PrintTemplateDto | null;
 }
 
@@ -60,11 +66,24 @@ export function useSettings(branchId: string | null) {
   });
 }
 
+export function usePosPaymentInfo() {
+  return useQuery({
+    queryKey: ["settings", "pos-payment-info"],
+    queryFn: () =>
+      api.get<{ name: string; upiVpa: string | null; upiPayeeName: string | null }>(
+        "/settings/pos-payment-info",
+      ),
+  });
+}
+
 export function useUpdateRestaurantSettings(branchId: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (dto: RestaurantSettingsDto) => api.patch("/settings/restaurant", dto),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["settings", branchId] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["settings", branchId] });
+      queryClient.invalidateQueries({ queryKey: ["settings", "pos-payment-info"] });
+    },
   });
 }
 
@@ -89,5 +108,62 @@ export function useSetKiosk(branchId: string | null) {
     mutationFn: (action: "enable" | "rotate" | "disable") =>
       api.post<{ kioskToken: string | null }>(`/settings/kiosk/${action}?branchId=${branchId}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["settings", branchId] }),
+  });
+}
+
+export function useMessagingSettings(branchId: string | null) {
+  return useQuery({
+    queryKey: ["settings", "messaging", branchId],
+    queryFn: () =>
+      api.get<MaskedMessagingSettings>(`/settings/messaging?branchId=${branchId}`),
+    enabled: !!branchId,
+  });
+}
+
+export function useMessagingStatus(branchId: string | null) {
+  return useQuery({
+    queryKey: ["settings", "messaging-status", branchId],
+    queryFn: () =>
+      api.get<MessagingStatus>(`/settings/messaging/status?branchId=${branchId}`),
+    enabled: !!branchId,
+    staleTime: 30_000,
+  });
+}
+
+export function useUpdateMessagingSettings(branchId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (dto: MessagingSettingsDto) =>
+      api.patch<MaskedMessagingSettings>(
+        `/settings/messaging?branchId=${branchId}`,
+        dto,
+      ),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["settings", "messaging", branchId], updated);
+      queryClient.invalidateQueries({ queryKey: ["settings", "messaging-status", branchId] });
+    },
+  });
+}
+
+export function useMessagingDevLogs(branchId: string | null) {
+  return useQuery({
+    queryKey: ["settings", "messaging-dev-logs", branchId],
+    queryFn: () =>
+      api.get<DevMessageLog[]>(`/settings/messaging/dev-logs?branchId=${branchId}`),
+    enabled: !!branchId,
+  });
+}
+
+export function useTestMessaging(branchId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (dto: TestMessagingDto) =>
+      api.post<{ success: boolean; message: string; previewUrl?: string | null }>(
+        `/settings/messaging/test?branchId=${branchId}`,
+        dto,
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["settings", "messaging-dev-logs", branchId] });
+    },
   });
 }

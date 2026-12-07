@@ -58,3 +58,66 @@ export function kitchenProgress(statuses: readonly KotStatusDto[]): KotStatusDto
   if (live.length === 0) return null;
   return live.reduce((slowest, s) => (PROGRESS_RANK[s]! < PROGRESS_RANK[slowest]! ? s : slowest));
 }
+
+export type DeliveryTrackingStage =
+  | "PLACED"
+  | "ACCEPTED"
+  | "PREPARING"
+  | "READY"
+  | "PICKED_UP"
+  | "DELIVERED"
+  | "CANCELLED"
+  | "REJECTED"
+  | "FAILED";
+
+/**
+ * Unified delivery lifecycle stage combining order acceptance, kitchen
+ * preparation (KOTs), and driver dispatch/delivery status.
+ */
+export function resolveDeliveryTrackingStage(input: {
+  status: string;
+  acceptance: string;
+  deliveryStatus?: string | null;
+  kotStatuses: readonly KotStatusDto[];
+}): DeliveryTrackingStage {
+  if (input.acceptance === "REJECTED") return "REJECTED";
+  if (input.status === "CANCELLED") return "CANCELLED";
+  if (input.deliveryStatus === "FAILED") return "FAILED";
+  if (input.deliveryStatus === "DELIVERED") return "DELIVERED";
+  if (input.deliveryStatus === "PICKED_UP") return "PICKED_UP";
+  if (input.acceptance === "PENDING") return "PLACED";
+
+  const progress = kitchenProgress(input.kotStatuses);
+  if (progress === "READY" || progress === "SERVED") return "READY";
+  if (progress === "PREPARING") return "PREPARING";
+  return "ACCEPTED";
+}
+
+/**
+ * Formats a daily token (or orderNumber suffix fallback) consistently across
+ * KDS, Orders, Kiosk, TV Order Status, Delivery Tracking, and thermal/HTML prints.
+ * e.g. 5 -> "05", 10 -> "10", 105 -> "105".
+ */
+export function formatTokenNumber(
+  dailyToken: number | null | undefined,
+  orderNumber?: string | null,
+): string | null {
+  if (dailyToken != null && Number.isFinite(dailyToken) && dailyToken > 0) {
+    return String(Math.trunc(dailyToken)).padStart(2, "0");
+  }
+  if (orderNumber) {
+    const suffix = Number(orderNumber.split("-").pop());
+    if (Number.isFinite(suffix) && suffix > 0) {
+      return String(Math.trunc(suffix)).padStart(2, "0");
+    }
+  }
+  return null;
+}
+
+export function formatTokenLabel(
+  dailyToken: number | null | undefined,
+  orderNumber?: string | null,
+): string | null {
+  const num = formatTokenNumber(dailyToken, orderNumber);
+  return num ? `#${num}` : null;
+}

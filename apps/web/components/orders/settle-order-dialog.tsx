@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCheckoutOrder } from "@/hooks/use-orders";
-import { useSettings } from "@/hooks/use-settings";
+import { usePosPaymentInfo, useSettings } from "@/hooks/use-settings";
 import { formatCurrency } from "@/lib/format";
 import { openReceiptPrint } from "@/lib/print";
 import { playPaymentReceived } from "@/lib/celebrate";
@@ -27,6 +27,9 @@ interface SettleOrderDialogProps {
     totalAmount: number | string;
     type?: string;
     channel?: string;
+    guestName?: string | null;
+    deliveryPhone?: string | null;
+    customer?: { name?: string | null; phone?: string | null } | null;
   } | null;
   onSettled?: () => void;
 }
@@ -48,17 +51,22 @@ export function SettleOrderDialog({
   const [method, setMethod] = useState<PaymentMethodDto>("CASH");
   const [tenderedStr, setTenderedStr] = useState<string>("");
   const [printAfter, setPrintAfter] = useState(true);
+  const [deliveryName, setDeliveryName] = useState("");
+  const [deliveryPhone, setDeliveryPhone] = useState("");
 
-  // Reset payment method and cash tendered whenever a new order is opened or dialog toggled
+  // Reset payment method, delivery billing details and cash tendered whenever a new order is opened
   useEffect(() => {
     if (open && order) {
       setMethod("CASH");
       setTenderedStr("");
+      setDeliveryName(order.guestName || order.customer?.name || "");
+      setDeliveryPhone(order.deliveryPhone || order.customer?.phone || "");
     }
-  }, [open, order?.id]);
+  }, [open, order]);
 
   const checkout = useCheckoutOrder(branchId);
   const { data: settings } = useSettings(branchId);
+  const { data: posPayment } = usePosPaymentInfo();
 
   if (!order) return null;
 
@@ -66,8 +74,13 @@ export function SettleOrderDialog({
   const tendered = parseFloat(tenderedStr) || total;
   const changeDue = Math.max(0, tendered - total);
 
-  const payeeVpa = settings?.restaurant.upiVpa;
-  const payeeName = settings?.restaurant.upiPayeeName || settings?.restaurant.name || "Restaurant";
+  const payeeVpa = posPayment?.upiVpa ?? settings?.restaurant.upiVpa;
+  const payeeName =
+    posPayment?.upiPayeeName ||
+    posPayment?.name ||
+    settings?.restaurant.upiPayeeName ||
+    settings?.restaurant.name ||
+    "Restaurant";
   const upiUri =
     method === "UPI" && payeeVpa && total > 0
       ? buildUpiUri({
@@ -79,12 +92,26 @@ export function SettleOrderDialog({
         })
       : null;
 
+  const isDelivery = order.type === "DELIVERY";
+  const deliveryMissing =
+    isDelivery && (deliveryName.trim().length < 1 || deliveryPhone.trim().length < 6);
+
   const handleSettle = async () => {
     if (!branchId || !order) return;
+    if (deliveryMissing) {
+      toast.error("Customer name and phone number (min 6 digits) are required for delivery billing");
+      return;
+    }
     try {
       await checkout.mutateAsync({
         orderId: order.id,
         dto: {
+          ...(isDelivery
+            ? {
+                guestName: deliveryName.trim(),
+                deliveryPhone: deliveryPhone.trim(),
+              }
+            : {}),
           payments: [
             {
               method,
@@ -127,6 +154,32 @@ export function SettleOrderDialog({
         </DialogHeader>
 
         <div className="space-y-4 py-2">
+          {isDelivery && (
+            <div className="rounded-xl border border-border/80 bg-secondary/15 p-3 space-y-2">
+              <Label className="text-xs font-semibold text-muted-foreground">
+                Delivery Customer Details (Required)
+              </Label>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <Input
+                  placeholder="Customer name *"
+                  value={deliveryName}
+                  onChange={(e) => setDeliveryName(e.target.value)}
+                />
+                <Input
+                  placeholder="Phone number *"
+                  inputMode="tel"
+                  value={deliveryPhone}
+                  onChange={(e) => setDeliveryPhone(e.target.value)}
+                />
+              </div>
+              {deliveryMissing && (
+                <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                  Name and phone number (min 6 digits) are required to bill a delivery order.
+                </p>
+              )}
+            </div>
+          )}
+
           {/* Method selector */}
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold text-muted-foreground">Payment Method</Label>
@@ -235,7 +288,7 @@ export function SettleOrderDialog({
           <Button
             type="button"
             onClick={handleSettle}
-            disabled={checkout.isPending}
+            disabled={checkout.isPending || deliveryMissing}
             className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
           >
             <CheckCircle2 className="h-4 w-4 mr-1.5" />

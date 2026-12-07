@@ -1,9 +1,16 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import type { CartItemDto } from '@nodedr-restaurant/types';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  formatTokenLabel,
+  kitchenProgress,
+  resolveDeliveryTrackingStage,
+  type CartItemDto,
+  type KotStatusDto,
+} from '@nodedr-restaurant/types';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RealtimeGateway } from '../../realtime/realtime.gateway';
 import { OrdersService } from '../orders/orders.service';
+import { InventoryService } from '../inventory/inventory.service';
 
 @Injectable()
 export class PublicMenuService {
@@ -12,6 +19,7 @@ export class PublicMenuService {
     private readonly ordersService: OrdersService,
     private readonly notifications: NotificationsService,
     private readonly realtime: RealtimeGateway,
+    private readonly inventory?: InventoryService,
   ) {}
 
   private async resolveTable(qrToken: string) {
@@ -62,8 +70,8 @@ export class PublicMenuService {
   }
 
   /** Customer-visible menu tree, shared by the table-QR page and the kiosk. */
-  menuCategoriesForBranch(branchId: string) {
-    return this.prisma.menuCategory.findMany({
+  async menuCategoriesForBranch(branchId: string) {
+    const categories = await this.prisma.menuCategory.findMany({
       where: { branchId, isActive: true, showOnWebsite: true },
       orderBy: { sortOrder: 'asc' },
       include: {
@@ -108,6 +116,26 @@ export class PublicMenuService {
         },
       },
     });
+
+    if (this.inventory) {
+      const allItemIds = categories.flatMap((c) => c.items.map((i) => i.id));
+      const availability = await this.inventory.getStockAvailability(
+        branchId,
+        allItemIds,
+      );
+      return categories.map((cat) => ({
+        ...cat,
+        items: cat.items.map((item) => {
+          const status = availability.get(item.id);
+          return {
+            ...item,
+            isOutOfStock: status?.isOutOfStock ?? false,
+          };
+        }),
+      }));
+    }
+
+    return categories;
   }
 
   async createOrder(
@@ -331,7 +359,7 @@ export class PublicMenuService {
         kots: { none: {} },
         status: { notIn: ['CANCELLED'] },
         OR: [
-          { status: 'OPEN' },
+          { status: 'OPEN', type: { not: 'KIOSK' } },
           { status: 'PAID', createdAt: { gte: new Date(Date.now() - 45 * 60_000) } },
         ],
       },
@@ -352,10 +380,8 @@ export class PublicMenuService {
 
     for (const kot of kots) {
       const order = kot.order;
-      const rawToken = order.dailyToken != null
-        ? String(order.dailyToken).padStart(4, '0')
-        : (order.orderNumber.split('-').pop() || '0001');
-      const token = `#${rawToken.replace(/^#/, '')}`;
+      const token =
+        formatTokenLabel(order.dailyToken, order.orderNumber) ?? '#01';
 
       const item = {
         token,
@@ -373,10 +399,8 @@ export class PublicMenuService {
     }
 
     for (const order of nonKotOrders) {
-      const rawToken = order.dailyToken != null
-        ? String(order.dailyToken).padStart(4, '0')
-        : (order.orderNumber.split('-').pop() || '0001');
-      const token = `#${rawToken.replace(/^#/, '')}`;
+      const token =
+        formatTokenLabel(order.dailyToken, order.orderNumber) ?? '#01';
 
       const item = {
         token,
@@ -400,5 +424,162 @@ export class PublicMenuService {
       preparing: Array.from(preparingMap.values()),
       ready: Array.from(readyMap.values()),
     };
+  }
+
+  private formatDeliveryTracking(order: {
+    id: string;
+    branchId: string;
+    orderNumber: string;
+    dailyToken: number | null;
+    type: string;
+    status: string;
+    acceptance: string;
+    deliveryStatus: string | null;
+    deliveryEtaAt: Date | null;
+    deliveredAt: Date | null;
+    scheduledFor: Date | null;
+    createdAt: Date;
+    guestName: string | null;
+    cancelReason: string | null;
+    customer: { name: string | null } | null;
+    driver: { name: string } | null;
+    deliveryZone: { name: string } | null;
+    branch: { name: string; restaurant: { name: string; logoUrl: string | null } };
+    kots: { status: string; acceptedAt: Date | null; readyAt: Date | null; servedAt: Date | null }[];
+    items: {
+      nameSnapshot: string;
+      quantity: number;
+      modifiers: { nameSnapshot: string }[];
+    }[];
+  }) {
+    const kotStatuses = order.kots.map((k) => k.status as KotStatusDto);
+    const stage = resolveDeliveryTrackingStage({
+      status: order.status,
+      acceptance: order.acceptance,
+      deliveryStatus: order.deliveryStatus,
+      kotStatuses,
+    });
+    const kitchenStatus = kitchenProgress(kotStatuses);
+    const rawName = order.guestName || order.customer?.name || null;
+    const customerFirstName = rawName ? rawName.trim().split(/\s+/)[0] : null;
+    const acceptedTimes = order.kots
+      .map((k) => k.acceptedAt)
+      .filter((d): d is Date => Boolean(d));
+    const readyTimes = order.kots
+      .map((k) => k.readyAt)
+      .filter((d): d is Date => Boolean(d));
+
+    return {
+      orderId: order.id,
+      branchId: order.branchId,
+      orderNumber: order.orderNumber,
+      dailyToken: order.dailyToken,
+      restaurantName: order.branch.restaurant.name,
+      branchName: order.branch.name,
+      logoUrl: order.branch.restaurant.logoUrl,
+      stage,
+      acceptance: order.acceptance,
+      status: order.status,
+      kitchenStatus,
+      deliveryStatus: order.deliveryStatus,
+      driverName: order.driver?.name ?? null,
+      zoneName: order.deliveryZone?.name ?? null,
+      customerFirstName,
+      cancelReason: order.cancelReason,
+      createdAt: order.createdAt,
+      scheduledFor: order.scheduledFor,
+      etaAt: order.deliveryEtaAt,
+      acceptedAt: acceptedTimes.length > 0 ? acceptedTimes[0] : null,
+      readyAt:
+        readyTimes.length > 0 && readyTimes.length === order.kots.length
+          ? readyTimes[readyTimes.length - 1]
+          : null,
+      deliveredAt: order.deliveredAt,
+      items: order.items.map((item) => ({
+        name: item.nameSnapshot,
+        quantity: item.quantity,
+        modifiers: item.modifiers.map((m) => m.nameSnapshot),
+      })),
+    };
+  }
+
+  private readonly trackingInclude = {
+    customer: { select: { name: true, phone: true } },
+    driver: { select: { name: true } },
+    deliveryZone: { select: { name: true } },
+    branch: {
+      select: {
+        name: true,
+        restaurant: { select: { name: true, logoUrl: true } },
+      },
+    },
+    kots: {
+      where: { status: { not: 'CANCELLED' as const } },
+      select: { status: true, acceptedAt: true, readyAt: true, servedAt: true },
+      orderBy: { createdAt: 'asc' as const },
+    },
+    items: {
+      select: {
+        nameSnapshot: true,
+        quantity: true,
+        modifiers: { select: { nameSnapshot: true } },
+      },
+    },
+  };
+
+  async getDeliveryTracking(orderId: string) {
+    if (!orderId || orderId.length < 10) {
+      throw new NotFoundException('Delivery order not found');
+    }
+    const order = await this.prisma.order.findFirst({
+      where: { id: orderId, type: 'DELIVERY' },
+      include: this.trackingInclude,
+    });
+    if (!order) {
+      throw new NotFoundException('Delivery order not found');
+    }
+    return this.formatDeliveryTracking(order);
+  }
+
+  async lookupDeliveryTracking(orderNumber: string, phone: string) {
+    const cleanNum = (orderNumber ?? '').trim().replace(/^#/, '').toUpperCase();
+    const cleanPhone = (phone ?? '').replace(/\D/g, '');
+    if (!cleanNum || cleanPhone.length < 6) {
+      throw new BadRequestException(
+        'Enter a valid order number and phone number (at least 6 digits)',
+      );
+    }
+
+    const candidates = await this.prisma.order.findMany({
+      where: {
+        type: 'DELIVERY',
+        OR: [
+          { orderNumber: { equals: cleanNum, mode: 'insensitive' } },
+          { orderNumber: { endsWith: `-${cleanNum}`, mode: 'insensitive' } },
+        ],
+      },
+      include: this.trackingInclude,
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+    });
+
+    const match = candidates.find((o) => {
+      const delPhone = (o.deliveryPhone ?? '').replace(/\D/g, '');
+      const custPhone = (o.customer?.phone ?? '').replace(/\D/g, '');
+      const lastDigits = cleanPhone.slice(-8);
+      return (
+        (delPhone &&
+          (delPhone === cleanPhone || delPhone.endsWith(lastDigits))) ||
+        (custPhone &&
+          (custPhone === cleanPhone || custPhone.endsWith(lastDigits)))
+      );
+    });
+
+    if (!match) {
+      throw new NotFoundException(
+        'No matching delivery order found for that order number and phone',
+      );
+    }
+    return this.formatDeliveryTracking(match);
   }
 }

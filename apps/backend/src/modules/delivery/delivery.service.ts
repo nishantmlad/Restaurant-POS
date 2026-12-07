@@ -1,15 +1,20 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import type {
   DeliveryStatusDto,
   DeliveryZoneDto,
   DeliveryZoneUpdateDto,
+  SessionUser,
 } from '@nodedr-restaurant/types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RealtimeGateway } from '../../realtime/realtime.gateway';
+import { MessagingService } from '../messaging/messaging.service';
+import { buildDeliveryTrackingUrl } from '../orders/escpos-receipt';
 import { WebhooksService } from '../webhooks/webhooks.service';
 
 // Forward-only lifecycle; FAILED is reachable from any open state.
@@ -24,14 +29,29 @@ const NEXT: Record<DeliveryStatusDto, DeliveryStatusDto[]> = {
 const ORDER_INCLUDE = {
   driver: { select: { id: true, name: true } },
   deliveryZone: { select: { id: true, name: true } },
+  payments: { select: { id: true, method: true, amount: true } },
+  kots: {
+    select: {
+      id: true,
+      status: true,
+      acceptedAt: true,
+      readyAt: true,
+      servedAt: true,
+      station: { select: { name: true } },
+    },
+    orderBy: { createdAt: 'asc' },
+  },
 } as const;
 
 @Injectable()
 export class DeliveryService {
+  private readonly logger = new Logger(DeliveryService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeGateway,
     private readonly webhooks: WebhooksService,
+    private readonly messaging: MessagingService,
   ) {}
 
   // --- Zones ---------------------------------------------------------------
@@ -137,8 +157,29 @@ export class DeliveryService {
     });
   }
 
-  async assignDriver(branchId: string, orderId: string, driverId: string) {
+  private assertDriverOwnership(
+    order: { driverId: string | null },
+    actor?: Pick<SessionUser, 'id' | 'roleName'>,
+  ) {
+    if (
+      actor?.roleName === 'DELIVERY_STAFF' &&
+      order.driverId &&
+      order.driverId !== actor.id
+    ) {
+      throw new ForbiddenException(
+        'Only the assigned driver can update this delivery',
+      );
+    }
+  }
+
+  async assignDriver(
+    branchId: string,
+    orderId: string,
+    driverId: string,
+    actor?: Pick<SessionUser, 'id' | 'roleName'>,
+  ) {
     const order = await this.getDelivery(branchId, orderId);
+    this.assertDriverOwnership(order, actor);
     if (!['UNASSIGNED', 'ASSIGNED'].includes(order.deliveryStatus ?? ''))
       throw new BadRequestException(
         'This delivery can no longer be reassigned',
@@ -159,18 +200,128 @@ export class DeliveryService {
     branchId: string,
     orderId: string,
     status: DeliveryStatusDto,
+    actor?: Pick<SessionUser, 'id' | 'roleName'>,
+    collectCash?: boolean,
   ) {
     const order = await this.getDelivery(branchId, orderId);
+    this.assertDriverOwnership(order, actor);
     const current: DeliveryStatusDto = order.deliveryStatus ?? 'UNASSIGNED';
     if (!NEXT[current].includes(status))
       throw new BadRequestException(`Cannot move from ${current} to ${status}`);
     if (status === 'PICKED_UP' && !order.driverId)
       throw new BadRequestException('Assign a driver first');
-    return this.save(branchId, orderId, {
-      deliveryStatus: status,
-      ...(status === 'UNASSIGNED' ? { driverId: null } : {}),
-      ...(status === 'DELIVERED' ? { deliveredAt: new Date() } : {}),
-    });
+
+    let updated: any;
+    if (status === 'DELIVERED' && collectCash && order.status !== 'PAID') {
+      if (typeof this.prisma.$transaction === 'function') {
+        updated = await this.prisma.$transaction(async (tx) => {
+          const existingPayments = await tx.payment.findMany({
+            where: { orderId },
+            select: { amount: true },
+          });
+          const paidSum = existingPayments.reduce(
+            (s, p) => s + Number(p.amount),
+            0,
+          );
+          const remaining = Math.max(
+            0,
+            Math.round((Number(order.totalAmount) - paidSum) * 100) / 100,
+          );
+          if (remaining > 0) {
+            await tx.payment.create({
+              data: {
+                orderId,
+                method: 'CASH',
+                amount: remaining,
+                createdById: actor?.id ?? null,
+              },
+            });
+          }
+          return tx.order.update({
+            where: { id: orderId },
+            data: {
+              deliveryStatus: 'DELIVERED',
+              deliveredAt: new Date(),
+              status: 'PAID',
+            },
+            include: ORDER_INCLUDE,
+          });
+        });
+        this.realtime.emitToBranch(branchId, 'order.updated', { id: orderId });
+        void this.webhooks.emitForBranch(branchId, 'delivery.updated', {
+          orderId,
+          orderNumber: updated.orderNumber,
+          status: updated.deliveryStatus,
+          driver: updated.driver?.name ?? null,
+          address: updated.deliveryAddress,
+        });
+      } else {
+        updated = await this.save(branchId, orderId, {
+          deliveryStatus: 'DELIVERED',
+          deliveredAt: new Date(),
+          status: 'PAID',
+        });
+      }
+    } else {
+      updated = await this.save(branchId, orderId, {
+        deliveryStatus: status,
+        ...(status === 'UNASSIGNED' ? { driverId: null } : {}),
+        ...(status === 'DELIVERED' ? { deliveredAt: new Date() } : {}),
+      });
+    }
+
+    if (status === 'PICKED_UP' || status === 'DELIVERED') {
+      void this.notifyDeliveryProgress(branchId, updated, status);
+    }
+
+    return updated;
+  }
+
+  private async notifyDeliveryProgress(
+    branchId: string,
+    order: {
+      id: string;
+      orderNumber: string;
+      type: string;
+      guestName?: string | null;
+      deliveryPhone?: string | null;
+      driver?: { name: string } | null;
+    },
+    status: DeliveryStatusDto,
+  ) {
+    const phone = order.deliveryPhone;
+    if (!phone) return;
+    try {
+      const msgStatus = await this.messaging.getStatus(branchId);
+      if (!msgStatus.whatsappEnabled && !msgStatus.smsEnabled) return;
+      const trackUrl = buildDeliveryTrackingUrl(order.id, order.type);
+      const statusText =
+        status === 'PICKED_UP'
+          ? `Your order #${order.orderNumber} is out for delivery${order.driver?.name ? ` with ${order.driver.name}` : ''}.`
+          : `Your order #${order.orderNumber} has been delivered. Enjoy your meal!`;
+      const message = [
+        order.guestName ? `Hi ${order.guestName},` : 'Hello,',
+        statusText,
+        trackUrl ? `Track here: ${trackUrl}` : null,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      if (msgStatus.whatsappEnabled) {
+        await this.messaging.sendWhatsApp(branchId, { to: phone, message }).catch((err) =>
+          this.logger.warn(`Delivery WhatsApp notify failed: ${err instanceof Error ? err.message : String(err)}`),
+        );
+      }
+      if (msgStatus.smsEnabled) {
+        await this.messaging.sendSms(branchId, { to: phone, message }).catch((err) =>
+          this.logger.warn(`Delivery SMS notify failed: ${err instanceof Error ? err.message : String(err)}`),
+        );
+      }
+    } catch (err) {
+      this.logger.warn(
+        `Delivery notification skipped: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
   }
 
   private async getDelivery(branchId: string, orderId: string) {

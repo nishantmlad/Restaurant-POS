@@ -1,11 +1,15 @@
 "use client";
 
+import { resolveDeliveryTrackingStage } from "@nodedr-restaurant/types";
+import { Copy, ExternalLink, MessageCircle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DeliveryTracker, deliveryStageLabel } from "@/components/orders/delivery-tracker";
+import { useCurrentUser } from "@/hooks/use-auth";
 import { useBranch } from "@/hooks/use-branch";
 import {
   useDeliveries,
@@ -33,11 +37,44 @@ const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-di
 const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong");
 
 function DeliveryCard({ order, branchId }: { order: DeliveryOrder; branchId: string | null }) {
+  const { data: me } = useCurrentUser();
   const { data: drivers } = useDrivers(branchId);
   const { assign, setStatus } = useDeliveryActions(branchId);
   const status = order.deliveryStatus ?? "UNASSIGNED";
-  const move = (next: DeliveryStatus) =>
-    setStatus.mutate({ orderId: order.id, status: next }, { onError: (e) => toast.error(errMsg(e)) });
+  const isDeliveryStaff = me?.user.roleName === "DELIVERY_STAFF";
+  const isAssignedToAnotherDriver =
+    isDeliveryStaff && !!order.driver && order.driver.id !== me?.user.id;
+  const stage = resolveDeliveryTrackingStage({
+    status: order.status ?? "OPEN",
+    acceptance: order.acceptance ?? "ACCEPTED",
+    deliveryStatus: status,
+    kotStatuses: (order.kots ?? []).map((k) => k.status),
+  });
+  const trackUrl =
+    typeof window !== "undefined" ? `${window.location.origin}/track/${order.id}` : `/track/${order.id}`;
+  const move = (next: DeliveryStatus, collectCash?: boolean) =>
+    setStatus.mutate(
+      { orderId: order.id, status: next, ...(collectCash ? { collectCash: true } : {}) },
+      {
+        onSuccess: () => {
+          if (collectCash) toast.success("Cash collected & delivery completed");
+        },
+        onError: (e) => toast.error(errMsg(e)),
+      },
+    );
+
+  const paidSum = (order.payments ?? []).reduce((s, p) => s + Number(p.amount), 0);
+  const balanceDue = Math.max(0, Number(order.totalAmount) - paidSum);
+  const isPaid = order.status === "PAID" || balanceDue <= 0.009;
+
+  const copyTrackLink = async () => {
+    try {
+      await navigator.clipboard.writeText(trackUrl);
+      toast.success("Tracking link copied");
+    } catch {
+      toast.error("Could not copy link");
+    }
+  };
 
   return (
     <Card className="flex flex-col gap-3 p-4">
@@ -56,10 +93,28 @@ function DeliveryCard({ order, branchId }: { order: DeliveryOrder; branchId: str
             </a>
           )}
         </div>
-        <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-foreground">
-          {STATUS_LABEL[status]}
-        </span>
+        <div className="flex flex-col items-end gap-1">
+          <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-foreground">
+            {deliveryStageLabel(stage)}
+          </span>
+          {isPaid ? (
+            <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+              PAID
+            </span>
+          ) : (
+            <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+              COD · Collect {formatCurrency(balanceDue)}
+            </span>
+          )}
+        </div>
       </div>
+      <DeliveryTracker
+        compact
+        stage={stage}
+        driverName={order.driver?.name}
+        etaAt={order.deliveryEtaAt}
+        deliveredAt={order.deliveredAt}
+      />
       <p className="text-xs text-muted-foreground">
         {formatCurrency(order.totalAmount)} + {formatCurrency(order.deliveryFee)} delivery
         {order.deliveryZone && ` · ${order.deliveryZone.name}`}
@@ -68,37 +123,83 @@ function DeliveryCard({ order, branchId }: { order: DeliveryOrder; branchId: str
       </p>
       {order.notes && <p className="text-xs italic text-muted-foreground">{order.notes}</p>}
       <div className="flex flex-wrap items-center gap-2">
-        {(status === "UNASSIGNED" || status === "ASSIGNED") && (
-          <select
-            aria-label="Driver"
-            value={order.driver?.id ?? ""}
-            onChange={(e) =>
-              e.target.value &&
-              assign.mutate(
-                { orderId: order.id, driverId: e.target.value },
-                { onError: (err) => toast.error(errMsg(err)) },
-              )
-            }
-            className="rounded-lg border border-border bg-background px-2 py-1.5 text-sm"
-          >
-            <option value="">Assign driver…</option>
-            {drivers?.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </select>
+        {isAssignedToAnotherDriver ? (
+          <span className="rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+            Assigned to {order.driver?.name}
+          </span>
+        ) : (
+          <>
+            {(status === "UNASSIGNED" || status === "ASSIGNED") && (
+              <select
+                aria-label="Driver"
+                value={order.driver?.id ?? ""}
+                onChange={(e) =>
+                  e.target.value &&
+                  assign.mutate(
+                    { orderId: order.id, driverId: e.target.value },
+                    { onError: (err) => toast.error(errMsg(err)) },
+                  )
+                }
+                className="rounded-lg border border-border bg-background px-2 py-1.5 text-sm"
+              >
+                <option value="">Assign driver…</option>
+                {drivers?.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {status === "PICKED_UP" && order.driver && (
+              <span className="text-xs text-muted-foreground">Driver: {order.driver.name}</span>
+            )}
+            {status === "ASSIGNED" && <Button size="sm" onClick={() => move("PICKED_UP")}>Picked up</Button>}
+            {status === "PICKED_UP" && (
+              <Button
+                size="sm"
+                disabled={setStatus.isPending}
+                onClick={() => move("DELIVERED", !isPaid)}
+              >
+                {isPaid ? "Delivered" : `Collect Cash (${formatCurrency(balanceDue)}) & Delivered`}
+              </Button>
+            )}
+            {status !== "DELIVERED" && status !== "FAILED" && (
+              <Button size="sm" variant="outline" onClick={() => move("FAILED")}>
+                Mark failed
+              </Button>
+            )}
+          </>
         )}
-        {status === "PICKED_UP" && order.driver && (
-          <span className="text-xs text-muted-foreground">Driver: {order.driver.name}</span>
-        )}
-        {status === "ASSIGNED" && <Button size="sm" onClick={() => move("PICKED_UP")}>Picked up</Button>}
-        {status === "PICKED_UP" && <Button size="sm" onClick={() => move("DELIVERED")}>Delivered</Button>}
-        {status !== "DELIVERED" && status !== "FAILED" && (
-          <Button size="sm" variant="outline" onClick={() => move("FAILED")}>
-            Mark failed
+        <div className="ml-auto flex items-center gap-1.5">
+          <Button type="button" size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={copyTrackLink}>
+            <Copy className="mr-1 h-3.5 w-3.5" />
+            Copy link
           </Button>
-        )}
+          <a
+            href={`/track/${order.id}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-8 items-center rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+            title="Open live tracking page"
+          >
+            <ExternalLink className="mr-1 h-3.5 w-3.5" />
+            Track
+          </a>
+          {order.deliveryPhone && (
+            <a
+              href={`https://wa.me/${order.deliveryPhone.replace(/[^\d]/g, "")}?text=${encodeURIComponent(
+                `Hi ${order.guestName ?? ""}, track your order #${order.orderNumber} live here: ${trackUrl}`,
+              )}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-8 items-center rounded-md px-2 text-xs font-medium text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400"
+              title="Send tracking link on WhatsApp"
+            >
+              <MessageCircle className="mr-1 h-3.5 w-3.5" />
+              WhatsApp
+            </a>
+          )}
+        </div>
       </div>
     </Card>
   );

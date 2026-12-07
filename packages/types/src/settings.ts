@@ -54,6 +54,7 @@ export const billTemplateSchema = z.object({
   pageSize: z.enum(PAGE_SIZES).default("80mm"),
   pageOrientation: z.enum(PAGE_ORIENTATIONS).default("portrait"),
   comPort: z.string().trim().max(20).nullable().optional(),
+  printerName: z.string().trim().max(120).nullable().optional(),
   showLogo: z.boolean().default(false),
   titleSize: z.enum(["normal", "large", "xlarge"]).default("large"),
   titleStyle: z.enum(["normal", "bold", "extrabold"]).default("bold"),
@@ -79,6 +80,7 @@ export const kotTemplateSchema = z.object({
   host: z.string().trim().max(253).nullable().optional(),
   port: z.number().int().min(1).max(65535).default(9100).optional(),
   comPort: z.string().trim().max(20).nullable().optional(),
+  printerName: z.string().trim().max(120).nullable().optional(),
   titleSize: z.enum(["normal", "large", "xlarge"]).default("large"),
   titleStyle: z.enum(["bold", "extrabold"]).default("extrabold"),
   fontSize: z.enum(["normal", "large", "xlarge"]).default("large"),
@@ -132,6 +134,7 @@ export const branchSettingsSchema = z.object({
     .optional(),
   printerPort: z.number().int().min(1).max(65535).optional(),
   printerComPort: z.string().trim().max(20).nullable().optional(),
+  printerName: z.string().trim().max(120).nullable().optional(),
   printTemplate: printTemplateSchema.optional().nullable(),
 });
 export type BranchSettingsDto = z.infer<typeof branchSettingsSchema>;
@@ -143,3 +146,112 @@ export const createBranchSchema = z.object({
   gstNumber: z.string().trim().max(30).optional(),
 });
 export type CreateBranchDto = z.infer<typeof createBranchSchema>;
+
+export const WHATSAPP_PROVIDERS = ["META_CLOUD", "TWILIO", "CUSTOM_WEBHOOK", "DEV_SANDBOX"] as const;
+export type WhatsAppProvider = (typeof WHATSAPP_PROVIDERS)[number];
+
+export const SMS_PROVIDERS = ["TWILIO", "MSG91", "CUSTOM_HTTP", "DEV_SANDBOX"] as const;
+export type SmsProvider = (typeof SMS_PROVIDERS)[number];
+
+export const EMAIL_PROVIDERS = ["SMTP", "ETHEREAL_DEV"] as const;
+export type EmailProvider = (typeof EMAIL_PROVIDERS)[number];
+
+export const whatsappSettingsSchema = z.object({
+  enabled: z.boolean().default(false),
+  provider: z.enum(WHATSAPP_PROVIDERS).default("META_CLOUD"),
+  phoneNumberId: z.string().trim().max(120).nullable().optional(),
+  accessToken: z.string().trim().max(500).nullable().optional(),
+  accountSid: z.string().trim().max(120).nullable().optional(),
+  fromNumber: z.string().trim().max(60).nullable().optional(),
+  apiUrl: z.string().trim().max(500).nullable().optional(),
+});
+
+export const smsSettingsSchema = z.object({
+  enabled: z.boolean().default(false),
+  provider: z.enum(SMS_PROVIDERS).default("TWILIO"),
+  accountSid: z.string().trim().max(120).nullable().optional(),
+  authToken: z.string().trim().max(500).nullable().optional(),
+  fromNumber: z.string().trim().max(60).nullable().optional(),
+  apiUrl: z.string().trim().max(500).nullable().optional(),
+  templateId: z.string().trim().max(120).nullable().optional(),
+});
+
+export const emailSettingsSchema = z.object({
+  enabled: z.boolean().default(false),
+  provider: z.enum(EMAIL_PROVIDERS).default("SMTP"),
+  smtpHost: z.string().trim().max(253).nullable().optional(),
+  smtpPort: z.coerce.number().int().min(1).max(65535).default(587).optional(),
+  smtpSecure: z.boolean().default(false),
+  smtpUser: z.string().trim().max(254).nullable().optional(),
+  smtpPass: z.string().trim().max(500).nullable().optional(),
+  fromEmail: z.string().trim().max(254).nullable().optional(),
+});
+
+export const messagingSettingsSchema = z.object({
+  whatsapp: whatsappSettingsSchema.optional(),
+  sms: smsSettingsSchema.optional(),
+  email: emailSettingsSchema.optional(),
+});
+export type MessagingSettingsDto = z.infer<typeof messagingSettingsSchema>;
+
+export interface MaskedMessagingSettings {
+  whatsapp: {
+    enabled: boolean;
+    provider: WhatsAppProvider;
+    phoneNumberId: string;
+    hasAccessToken: boolean;
+    accessTokenMasked: string;
+    accountSid: string;
+    fromNumber: string;
+    apiUrl: string;
+  };
+  sms: {
+    enabled: boolean;
+    provider: SmsProvider;
+    accountSid: string;
+    hasAuthToken: boolean;
+    authTokenMasked: string;
+    fromNumber: string;
+    apiUrl: string;
+    templateId: string;
+  };
+  email: {
+    enabled: boolean;
+    provider: EmailProvider;
+    smtpHost: string;
+    smtpPort: number;
+    smtpSecure: boolean;
+    smtpUser: string;
+    hasSmtpPass: boolean;
+    smtpPassMasked: string;
+    fromEmail: string;
+  };
+}
+
+export interface MessagingStatus {
+  whatsappEnabled: boolean;
+  smsEnabled: boolean;
+  emailEnabled: boolean;
+}
+
+export interface DevMessageLog {
+  id: string;
+  channel: "WHATSAPP" | "SMS" | "EMAIL";
+  to: string;
+  subject?: string;
+  message: string;
+  previewUrl?: string | null;
+  createdAt: string;
+}
+
+export const testMessagingSchema = z.object({
+  channel: z.enum(["WHATSAPP", "SMS", "EMAIL"]),
+  to: z.string().trim().min(3, "Recipient is required").max(254),
+});
+export type TestMessagingDto = z.infer<typeof testMessagingSchema>;
+
+export const sendOrderNotificationSchema = z.object({
+  channel: z.enum(["WHATSAPP", "SMS", "EMAIL"]),
+  to: z.string().trim().max(254).optional(),
+});
+export type SendOrderNotificationDto = z.infer<typeof sendOrderNotificationSchema>;

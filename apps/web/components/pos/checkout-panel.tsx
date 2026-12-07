@@ -1,7 +1,14 @@
 "use client";
 
 import { kitchenProgress, type PaymentMethodDto } from "@nodedr-restaurant/types";
-import { ArrowLeft, CheckCircle2, ChefHat, Pencil, Printer } from "lucide-react";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ChefHat,
+  Pencil,
+  Printer,
+} from "lucide-react";
+import { OrderShareActions } from "@/components/pos/order-share-actions";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { StatusNote, useNoteToast } from "@/components/ui/status-note";
@@ -25,7 +32,7 @@ import {
   type CreatedOrder,
 } from "@/hooks/use-orders";
 import { usePrintKot, usePrintOrderUsb, type PrintJobResult } from "@/hooks/use-print";
-import { useSettings } from "@/hooks/use-settings";
+import { usePosPaymentInfo, useSettings } from "@/hooks/use-settings";
 import { api, ApiError } from "@/lib/api";
 import { discountSummary, parseMoney, planPayment } from "@/lib/bill";
 import { formatCurrency } from "@/lib/format";
@@ -74,6 +81,12 @@ export function CheckoutPanel({
   const order: CreatedOrder = live
     ? {
         ...orderSnapshot,
+        type: live.type,
+        guestName: live.guestName,
+        deliveryAddress: live.deliveryAddress,
+        deliveryPincode: live.deliveryPincode,
+        deliveryPhone: live.deliveryPhone,
+        customer: live.customer,
         subtotal: live.subtotal,
         taxAmount: live.taxAmount,
         totalAmount: live.totalAmount,
@@ -90,6 +103,8 @@ export function CheckoutPanel({
   const [checkingGiftCard, setCheckingGiftCard] = useState(false);
   const [splitCount, setSplitCount] = useState("1");
   const [customer, setCustomer] = useState<Customer | null>(initialCustomer);
+  const [billingName, setBillingName] = useState<string | null>(null);
+  const [billingPhone, setBillingPhone] = useState<string | null>(null);
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState("");
   const checkout = useCheckoutOrder(branchId);
@@ -100,6 +115,8 @@ export function CheckoutPanel({
   const canDiscount = hasPermission(me?.user, "discounts.apply");
   const [cancelOpen, setCancelOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [codConfirmed, setCodConfirmed] = useState(false);
+  const [codPending, setCodPending] = useState(false);
   const printUsb = usePrintOrderUsb(branchId);
   const printKot = usePrintKot(branchId);
   const onPrinted = (r: PrintJobResult) =>
@@ -124,7 +141,11 @@ export function CheckoutPanel({
             });
             return;
           }
-          toast.error(err instanceof ApiError ? err.message : "Could not print to the kitchen printer");
+          toast.error(err instanceof ApiError ? err.message : "Could not print to the kitchen printer", {
+            action: branchId
+              ? { label: "Use browser print", onClick: () => openKotPrint(order.id, branchId) }
+              : undefined,
+          });
         },
       },
     );
@@ -189,6 +210,7 @@ export function CheckoutPanel({
   };
 
   const { data: settings } = useSettings(branchId);
+  const { data: posPayment } = usePosPaymentInfo();
 
   // What the guest has typed in, as numbers. Once a payment has been taken the
   // server locks the figures, so these stop mattering (and are not sent).
@@ -257,8 +279,12 @@ export function CheckoutPanel({
 
   // What the QR asks the guest to pay: the amount being recorded now.
   const upiAmount = plan.valid ? plan.applied : remainingDue;
-  const upiVpa = settings?.restaurant.upiVpa;
-  const upiName = settings?.restaurant.upiPayeeName || settings?.restaurant.name;
+  const upiVpa = posPayment?.upiVpa ?? settings?.restaurant.upiVpa;
+  const upiName =
+    posPayment?.upiPayeeName ||
+    posPayment?.name ||
+    settings?.restaurant.upiPayeeName ||
+    settings?.restaurant.name;
   const upiUri =
     method !== "UPI" || !upiVpa || !(upiAmount > 0)
       ? null
@@ -305,8 +331,53 @@ export function CheckoutPanel({
     return attempt.current.id;
   };
 
+  const isDeliveryOrder = order.type === "DELIVERY";
+  const effectiveDeliveryName = (
+    billingName ??
+    order.guestName ??
+    customer?.name ??
+    order.customer?.name ??
+    ""
+  ).trim();
+  const effectiveDeliveryPhone = (
+    billingPhone ??
+    order.deliveryPhone ??
+    customer?.phone ??
+    order.customer?.phone ??
+    ""
+  ).trim();
+  const deliveryBillingMissing =
+    isDeliveryOrder && (!effectiveDeliveryName || effectiveDeliveryPhone.length < 6);
+
+  const ensureDeliveryBillingSaved = async () => {
+    if (!isDeliveryOrder || !branchId) return true;
+    if (deliveryBillingMissing) {
+      toast.error("Customer name and phone number (min 6 digits) are required for delivery billing");
+      return false;
+    }
+    const needsSave =
+      effectiveDeliveryName !== (order.guestName ?? "").trim() ||
+      effectiveDeliveryPhone !== (order.deliveryPhone ?? "").trim();
+    if (needsSave) {
+      try {
+        await api.patch(`/orders/${order.id}?branchId=${branchId}`, {
+          guestName: effectiveDeliveryName,
+          deliveryPhone: effectiveDeliveryPhone,
+        });
+      } catch (err) {
+        toast.error(err instanceof ApiError ? err.message : "Could not save delivery billing details");
+        return false;
+      }
+    }
+    return true;
+  };
+
   const handleCheckout = () => {
     if (!bill || repricing) return;
+    if (deliveryBillingMissing) {
+      toast.error("Customer name and phone number (min 6 digits) are required for delivery billing");
+      return;
+    }
     const payments =
       plan.applied > 0
         ? [
@@ -319,6 +390,12 @@ export function CheckoutPanel({
         : [];
     const dto = {
       customerId: customer?.id,
+      ...(isDeliveryOrder
+        ? {
+            guestName: effectiveDeliveryName,
+            deliveryPhone: effectiveDeliveryPhone,
+          }
+        : {}),
       ...(locked ? {} : settled),
       giftCardCode: giftCardBalance !== null ? giftCardCode : undefined,
       payments,
@@ -348,16 +425,116 @@ export function CheckoutPanel({
     );
   };
 
-  const printBill = () => branchId && openReceiptPrint(order.id, branchId, locked ? {} : settled);
-  const printBillThermal = () =>
+  const printBill = async () => {
+    if (!branchId) return;
+    if (!(await ensureDeliveryBillingSaved())) return;
+    openReceiptPrint(order.id, branchId, locked ? {} : settled);
+  };
+  const printBillThermal = async () => {
+    if (!(await ensureDeliveryBillingSaved())) return;
     printUsb.mutate(
       { orderId: order.id, adjustments: locked ? {} : settled },
       {
         onSuccess: onPrinted,
         onError: (err) =>
-          toast.error(err instanceof ApiError ? err.message : "Could not print to the thermal printer"),
+          toast.error(err instanceof ApiError ? err.message : "Could not print to the thermal printer", {
+            action: { label: "Use browser print", onClick: () => void printBill() },
+          }),
       },
     );
+  };
+
+  const handleMarkCod = async () => {
+    if (!branchId) return;
+    if (deliveryBillingMissing) {
+      toast.error("Customer name and phone number (min 6 digits) are required for delivery billing");
+      return;
+    }
+    setCodPending(true);
+    try {
+      await api.post(`/orders/${order.id}/cod?branchId=${branchId}`, {
+        customerId: customer?.id,
+        guestName: effectiveDeliveryName,
+        deliveryPhone: effectiveDeliveryPhone,
+      });
+      setCodConfirmed(true);
+      toast.success("Order confirmed as Cash on Delivery (COD)");
+      if (autoPrintType === "browser") {
+        openReceiptPrint(order.id, branchId, locked ? {} : settled);
+      } else if (autoPrintType === "thermal") {
+        printUsb.mutate({ orderId: order.id, adjustments: locked ? {} : settled });
+      } else if (autoPrintType === "auto") {
+        printUsb.mutate(
+          { orderId: order.id, adjustments: locked ? {} : settled },
+          { onError: () => openReceiptPrint(order.id, branchId, locked ? {} : settled) },
+        );
+      }
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not mark order as Cash on Delivery");
+    } finally {
+      setCodPending(false);
+    }
+  };
+
+  const sharePhone = effectiveDeliveryPhone || customer?.phone || order.customer?.phone || "";
+  const shareDigits = sharePhone.replace(/[^\d]/g, "");
+  const shareName = effectiveDeliveryName || customer?.name || order.customer?.name || order.guestName || "";
+  const shareTrackUrl =
+    isDeliveryOrder
+      ? typeof window !== "undefined"
+        ? `${window.location.origin}/track/${order.id}`
+        : `/track/${order.id}`
+      : "";
+  const canShareOrder = isDeliveryOrder || shareDigits.length >= 6;
+
+  if (codConfirmed) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
+        <StatusNote note={note} onClear={clearNote} className="w-full text-left" />
+        <CheckCircle2 className="h-10 w-10 text-amber-600" />
+        <p className="text-lg font-semibold text-foreground">
+          Order #{order.orderNumber} — Cash on Delivery (COD)
+        </p>
+        <p className="text-2xl font-semibold tabular-nums text-foreground">
+          {formatCurrency(bill?.totalDue ?? order.totalAmount)}
+        </p>
+        <p className="rounded-lg bg-amber-500/10 px-4 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
+          Collect cash on delivery · Driver can collect &amp; mark delivered
+        </p>
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+          <Button
+            variant="outline"
+            className="h-11"
+            onClick={() => branchId && openReceiptPrint(order.id, branchId, locked ? {} : settled)}
+          >
+            Print receipt (browser)
+          </Button>
+          <Button
+            variant="outline"
+            className="h-11"
+            disabled={printUsb.isPending}
+            onClick={() => void printBillThermal()}
+          >
+            {printUsb.isPending ? "Printing…" : "Thermal receipt"}
+          </Button>
+          <Button className="h-11" onClick={onDone}>New order</Button>
+        </div>
+        {canShareOrder && (
+          <OrderShareActions
+            orderId={order.id}
+            branchId={branchId}
+            orderNumber={order.orderNumber}
+            customerName={shareName}
+            phone={sharePhone}
+            email={customer?.email}
+            items={order.items}
+            totalAmount={bill?.totalDue ?? order.totalAmount}
+            trackUrl={shareTrackUrl}
+          />
+        )}
+      </div>
+    );
+  }
 
   if (completed) {
     const { settlement } = completed;
@@ -411,7 +588,11 @@ export function CheckoutPanel({
               printUsb.mutate({ orderId: completed.id, drawer: completed.payments?.some((p) => p.method === "CASH") }, {
                 onSuccess: onPrinted,
                 onError: (err) =>
-                  toast.error(err instanceof ApiError ? err.message : "Could not print to the thermal printer"),
+                  toast.error(err instanceof ApiError ? err.message : "Could not print to the thermal printer", {
+                    action: branchId
+                      ? { label: "Use browser print", onClick: () => openReceiptPrint(completed.id, branchId) }
+                      : undefined,
+                  }),
               })
             }
           >
@@ -419,6 +600,19 @@ export function CheckoutPanel({
           </Button>
           <Button className="h-11" onClick={onDone}>New order</Button>
         </div>
+        {canShareOrder && (
+          <OrderShareActions
+            orderId={order.id}
+            branchId={branchId}
+            orderNumber={order.orderNumber}
+            customerName={shareName}
+            phone={sharePhone}
+            email={customer?.email}
+            items={order.items}
+            totalAmount={completed.totalAmount}
+            trackUrl={shareTrackUrl}
+          />
+        )}
       </div>
     );
   }
@@ -457,6 +651,11 @@ export function CheckoutPanel({
                     onError: (err) =>
                       toast.error(
                         err instanceof ApiError ? err.message : "Could not print to the thermal printer",
+                        {
+                          action: branchId
+                            ? { label: "Use browser print", onClick: () => openReceiptPrint(order.id, branchId) }
+                            : undefined,
+                        },
                       ),
                   },
                 )
@@ -578,7 +777,49 @@ export function CheckoutPanel({
         </div>
       )}
 
-      <CustomerPicker branchId={branchId} customer={customer} onSelect={setCustomer} />
+      {isDeliveryOrder && (
+        <div className="flex flex-col gap-2 rounded-xl border border-border/80 bg-secondary/15 p-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Delivery Billing Details (Required)
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <Input
+              placeholder="Customer name *"
+              value={billingName ?? order.guestName ?? customer?.name ?? order.customer?.name ?? ""}
+              disabled={locked}
+              onChange={(e) => setBillingName(e.target.value)}
+            />
+            <Input
+              placeholder="Phone number *"
+              inputMode="tel"
+              value={
+                billingPhone ?? order.deliveryPhone ?? customer?.phone ?? order.customer?.phone ?? ""
+              }
+              disabled={locked}
+              onChange={(e) => setBillingPhone(e.target.value)}
+            />
+          </div>
+          {deliveryBillingMissing && (
+            <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
+              Customer name and phone number (min 6 digits) are required before printing or completing payment.
+            </p>
+          )}
+        </div>
+      )}
+
+      <CustomerPicker
+        branchId={branchId}
+        customer={customer}
+        onSelect={(picked) => {
+          setCustomer(picked);
+          if (picked && isDeliveryOrder) {
+            if (!effectiveDeliveryName && picked.name) setBillingName(picked.name);
+            if (!effectiveDeliveryPhone && picked.phone) setBillingPhone(picked.phone);
+          }
+        }}
+      />
 
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-2">
@@ -792,8 +1033,8 @@ export function CheckoutPanel({
             type="button"
             variant="outline"
             className="h-11"
-            disabled={!bill}
-            onClick={printBill}
+            disabled={!bill || deliveryBillingMissing}
+            onClick={() => void printBill()}
             title="Prints the bill for the guest. Nothing is charged and the table stays open."
           >
             <Printer className="h-4 w-4" />
@@ -803,8 +1044,8 @@ export function CheckoutPanel({
             type="button"
             variant="outline"
             className="h-11"
-            disabled={!bill || printUsb.isPending}
-            onClick={printBillThermal}
+            disabled={!bill || printUsb.isPending || deliveryBillingMissing}
+            onClick={() => void printBillThermal()}
             title="Prints the bill on the thermal printer. Nothing is charged and the cash drawer stays shut."
           >
             <Printer className="h-4 w-4" />
@@ -814,7 +1055,7 @@ export function CheckoutPanel({
 
         <Button
           className="h-12 text-base"
-          disabled={checkout.isPending || !bill || repricing || !plan.valid}
+          disabled={checkout.isPending || !bill || repricing || !plan.valid || deliveryBillingMissing}
           onClick={handleCheckout}
         >
           {checkout.isPending
@@ -825,6 +1066,35 @@ export function CheckoutPanel({
                 ? `Complete payment · change ${formatCurrency(plan.change)}`
                 : "Complete payment"}
         </Button>
+
+        {isDeliveryOrder && remainingDue > 0 && !hasPayments && (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 border-amber-500/40 bg-amber-500/10 font-semibold text-amber-800 hover:bg-amber-500/20 dark:text-amber-300"
+            disabled={codPending || !bill || repricing || deliveryBillingMissing}
+            onClick={() => void handleMarkCod()}
+          >
+            {codPending
+              ? "Confirming COD…"
+              : `Cash on Delivery (COD · ${formatCurrency(remainingDue)})`}
+          </Button>
+        )}
+
+        {canShareOrder && (
+          <OrderShareActions
+            orderId={order.id}
+            branchId={branchId}
+            orderNumber={order.orderNumber}
+            customerName={shareName}
+            phone={sharePhone}
+            email={customer?.email}
+            items={order.items}
+            totalAmount={bill?.totalDue ?? order.totalAmount}
+            trackUrl={shareTrackUrl}
+            compact
+          />
+        )}
 
         <div className="flex items-center justify-between text-xs text-muted-foreground pt-1">
           <label className="flex items-center gap-1.5 cursor-pointer select-none">

@@ -28,6 +28,7 @@ export interface KioskMenuItem {
   taxRatePercent: string;
   isVeg: boolean;
   modifierGroups: { modifierGroup: KioskModifierGroup }[];
+  isOutOfStock?: boolean;
 }
 export interface KioskMenuCategory {
   id: string;
@@ -54,6 +55,7 @@ export interface KioskMenu {
 }
 export interface KioskOrderResult {
   orderNumber: string;
+  dailyToken?: number | null;
   createdAt: string;
   currency: string;
   items: { name: string; quantity: number; lineTotal: string }[];
@@ -71,6 +73,9 @@ export interface KioskPaymentSession {
   expiresAt: number;
   isTestMode: boolean;
   gatewayEnabled: boolean;
+  keyId?: string;
+  razorpayOrderId?: string;
+  restaurantName?: string;
 }
 
 export interface KioskPaymentStatus {
@@ -156,6 +161,19 @@ export const kioskApi = {
     }),
   paymentStatus: (token: string, paymentId: string) =>
     call<KioskPaymentStatus>(`${token}/payment-status/${paymentId}`),
+  verifyPayment: (
+    token: string,
+    paymentId: string,
+    body: {
+      razorpayPaymentId: string;
+      razorpayOrderId?: string;
+      razorpaySignature?: string;
+    },
+  ) =>
+    call<{ status: string; orderNumber: string; confirmation: KioskOrderResult }>(
+      `${token}/verify-payment/${paymentId}`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
   simulatePayment: (token: string, paymentId: string) =>
     call<{ status: string; orderNumber: string; confirmation: KioskOrderResult }>(
       `${token}/simulate-payment/${paymentId}`,

@@ -4,11 +4,25 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { billQueryString, type BillQuery } from "@/lib/print";
 
+export interface WindowsPrinterInfo {
+  name: string;
+  port: string;
+  driver: string;
+  isDefault: boolean;
+  isVirtual: boolean;
+  isThermal: boolean;
+  isBluetooth?: boolean;
+  portAvailable?: boolean;
+  isInError?: boolean;
+  isOffline?: boolean;
+}
+
 export interface PrinterDiagnostics {
   connection: "USB" | "NETWORK";
   network: { host: string; port: number; reachable: boolean; error: string | null } | null;
   lpDevices: string[];
   libusbPrinter: { vendorId: number; productId: number; id: string } | null;
+  windowsPrinters?: WindowsPrinterInfo[];
   canPrint: boolean;
   notes: string[];
 }

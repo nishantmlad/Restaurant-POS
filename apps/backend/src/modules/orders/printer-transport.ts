@@ -8,6 +8,7 @@ export interface BranchPrinterTarget {
   printerHost: string | null;
   printerPort: number;
   printerComPort?: string | null;
+  printerName?: string | null;
 }
 
 export async function sendToBranchPrinter(
@@ -25,5 +26,9 @@ export async function sendToBranchPrinter(
       buffer,
     );
   }
-  return sendRaw(buffer, branch.printerComPort ?? undefined);
+  return sendRaw(
+    buffer,
+    branch.printerComPort ?? undefined,
+    branch.printerName ?? undefined,
+  );
 }

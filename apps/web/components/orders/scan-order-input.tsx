@@ -21,33 +21,60 @@ export function ScanOrderInput({ branchId }: { branchId: string | null }) {
   const [busy, setBusy] = useState(false);
 
   const lookup = async () => {
-    const scan = normalizeScan(value);
-    if (scan.kind === "invalid" && scan.reason === "empty") return;
+    const raw = value.trim();
+    if (!raw) return;
+    if (!branchId) return;
+
+    const cleanToken = raw.replace(/^token\s*#?/i, "").replace(/^#/, "").trim();
+    const isTokenLookup = /^\d{1,4}$/.test(cleanToken);
+
+    const scan = normalizeScan(raw.replace(/^#/, ""));
     if (scan.kind === "table") {
       setMessage("That is a table QR code, not an order ticket.");
       return;
     }
-    if (scan.kind !== "order") {
-      setMessage("Not a recognised order code. Scan the ticket QR or type the order number.");
-      return;
-    }
-    if (!branchId) return;
+
     setBusy(true);
     setMessage(null);
     try {
       const lists = await Promise.all(
         TABS.map((tab) =>
-          api.get<{ id: string; orderNumber: string }[]>(
+          api.get<{ id: string; orderNumber: string; dailyToken?: number | null }[]>(
             `/orders/manage?branchId=${encodeURIComponent(branchId)}&tab=${tab}`,
           ),
         ),
       );
-      const hit = lists.flat().find((o) => o.orderNumber.toUpperCase() === scan.orderNumber);
+      const allOrders = lists.flat();
+
+      let hit = null;
+      if (isTokenLookup) {
+        const tokenNum = parseInt(cleanToken, 10);
+        hit = allOrders.find(
+          (o) =>
+            o.dailyToken === tokenNum ||
+            o.orderNumber.endsWith(`-${cleanToken.padStart(4, "0")}`) ||
+            o.orderNumber.endsWith(`-${cleanToken}`),
+        );
+      }
+
+      if (!hit && scan.kind === "order") {
+        hit = allOrders.find(
+          (o) => o.orderNumber.toUpperCase() === scan.orderNumber.toUpperCase(),
+        );
+      }
+
+      if (!hit) {
+        const cleanOrder = raw.replace(/^#/, "").toUpperCase();
+        hit = allOrders.find(
+          (o) => o.orderNumber.toUpperCase() === cleanOrder,
+        );
+      }
+
       if (hit) {
         openEntity("Order", hit.id);
         setValue("");
       } else {
-        setMessage(`No recent order ${scan.orderNumber} found in this branch.`);
+        setMessage(`No recent order matching "${raw}" found in this branch.`);
       }
     } catch {
       setMessage("Could not look that order up. Check the connection and try again.");

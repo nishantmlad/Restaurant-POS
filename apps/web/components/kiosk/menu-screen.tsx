@@ -55,6 +55,7 @@ export function MenuScreen({
     basket.filter((l) => l.menuItemId === itemId).reduce((s, l) => s + l.quantity, 0);
 
   const add = (item: KioskMenuItem) => {
+    if (item.isOutOfStock) return;
     if (item.modifierGroups.length > 0) setPicking(item);
     else
       onAdd({
@@ -159,11 +160,29 @@ export function MenuScreen({
               <ul className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3">
                 {visible.map((item) => {
                   const qty = qtyOf(item.id);
+                  const isOutOfStock = Boolean(item.isOutOfStock);
                   return (
-                    <li key={item.id} className="flex flex-col overflow-hidden rounded-2xl border-2 border-border bg-card">
+                    <li
+                      key={item.id}
+                      className={cn(
+                        "relative flex flex-col overflow-hidden rounded-2xl border-2 border-border bg-card transition-opacity",
+                        isOutOfStock && "opacity-60 bg-muted/30",
+                      )}
+                    >
                       {item.imageUrl && (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={item.imageUrl} alt="" loading="lazy" decoding="async" className="h-32 w-full object-cover" />
+                        <img
+                          src={item.imageUrl}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          className={cn("h-32 w-full object-cover", isOutOfStock && "grayscale")}
+                        />
+                      )}
+                      {isOutOfStock && (
+                        <div className="absolute right-3 top-3 z-10 rounded-lg bg-destructive px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-destructive-foreground shadow-xs">
+                          {t("kiosk.menu.outOfStock")}
+                        </div>
                       )}
                       <div className="flex flex-1 flex-col gap-1 p-4">
                         <h3 className="text-[1.3rem] font-bold leading-tight">{item.name}</h3>
@@ -172,13 +191,19 @@ export function MenuScreen({
                         )}
                         <div className="mt-auto flex items-center justify-between gap-3 pt-3">
                           <span className="text-[1.35rem] font-bold tabular-nums">{fmt(unit(item))}</span>
-                          <KButton onClick={() => add(item)} aria-label={`${t("kiosk.menu.add")} ${item.name}`}>
-                            <Plus className="h-5 w-5" aria-hidden />
-                            {t("kiosk.menu.add")}
-                            {qty > 0 && (
-                              <span className="ml-1 rounded-full bg-primary-foreground/25 px-2 text-[0.95rem] tabular-nums">×{qty}</span>
-                            )}
-                          </KButton>
+                          {isOutOfStock ? (
+                            <span className="rounded-xl bg-destructive/15 px-3 py-2 text-[1rem] font-bold text-destructive">
+                              {t("kiosk.menu.soldOut")}
+                            </span>
+                          ) : (
+                            <KButton onClick={() => add(item)} aria-label={`${t("kiosk.menu.add")} ${item.name}`}>
+                              <Plus className="h-5 w-5" aria-hidden />
+                              {t("kiosk.menu.add")}
+                              {qty > 0 && (
+                                <span className="ml-1 rounded-full bg-primary-foreground/25 px-2 text-[0.95rem] tabular-nums">×{qty}</span>
+                              )}
+                            </KButton>
+                          )}
                         </div>
                       </div>
                     </li>

@@ -45,6 +45,7 @@ function build() {
   };
   const ordersService = {
     createOrder: jest.fn().mockResolvedValue(storedOrder),
+    printThermalReceipt: jest.fn().mockResolvedValue({ success: true }),
   };
   const publicMenu = {
     menuCategoriesForBranch: jest.fn().mockResolvedValue([]),
@@ -111,6 +112,11 @@ describe('PublicKioskService', () => {
         channel: 'ONLINE',
         clientRequestId: REQUEST_ID,
       });
+      expect(ordersService.printThermalReceipt).toHaveBeenCalledWith(
+        'b1',
+        '20261017-0001',
+        true,
+      );
     });
 
     it('returns only public fields (no internal ids, staff or payment data)', async () => {

@@ -15,8 +15,12 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags } from '@nestjs/swagger';
 import {
   branchSettingsSchema,
+  messagingSettingsSchema,
   restaurantSettingsSchema,
+  testMessagingSchema,
+  type MessagingSettingsDto,
   type SessionUser,
+  type TestMessagingDto,
 } from '@nodedr-restaurant/types';
 import { Auth } from '../../common/decorators/auth.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -26,6 +30,7 @@ import {
   assertValidImageSignature,
   imageUploadOptions,
 } from '../../common/upload/image-upload.config';
+import { MessagingService } from '../messaging/messaging.service';
 import { SettingsService } from './settings.service';
 
 @ApiTags('settings')
@@ -33,6 +38,7 @@ import { SettingsService } from './settings.service';
 export class SettingsController {
   constructor(
     private readonly settingsService: SettingsService,
+    private readonly messagingService: MessagingService,
     private readonly branchAccess: BranchAccessService,
   ) {}
 
@@ -44,6 +50,12 @@ export class SettingsController {
   ) {
     await this.branchAccess.assertAccess(user.restaurantId, branchId);
     return this.settingsService.get(user.restaurantId, branchId);
+  }
+
+  @Auth('orders.create')
+  @Get('pos-payment-info')
+  async getPosPaymentInfo(@CurrentUser() user: SessionUser) {
+    return this.settingsService.getPosPaymentInfo(user.restaurantId);
   }
 
   @Auth('settings.manage')
@@ -98,5 +110,59 @@ export class SettingsController {
     }
     await this.branchAccess.assertAccess(user.restaurantId, branchId);
     return this.settingsService.setKioskToken(branchId, user.id, action);
+  }
+
+  @Auth('settings.manage')
+  @Get('messaging')
+  async getMessaging(
+    @CurrentUser() user: SessionUser,
+    @Query('branchId') branchId: string,
+  ) {
+    await this.branchAccess.assertAccess(user.restaurantId, branchId);
+    return this.messagingService.getMaskedConfig(branchId);
+  }
+
+  @Auth('orders.create')
+  @Get('messaging/status')
+  async getMessagingStatus(
+    @CurrentUser() user: SessionUser,
+    @Query('branchId') branchId: string,
+  ) {
+    await this.branchAccess.assertAccess(user.restaurantId, branchId);
+    return this.messagingService.getStatus(branchId);
+  }
+
+  @Auth('settings.manage')
+  @Patch('messaging')
+  @UsePipes(new ZodValidationPipe(messagingSettingsSchema))
+  async updateMessaging(
+    @CurrentUser() user: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body() body: MessagingSettingsDto,
+  ) {
+    await this.branchAccess.assertAccess(user.restaurantId, branchId);
+    return this.messagingService.updateConfig(branchId, user.id, body);
+  }
+
+  @Auth('settings.manage')
+  @Get('messaging/dev-logs')
+  async getMessagingDevLogs(
+    @CurrentUser() user: SessionUser,
+    @Query('branchId') branchId: string,
+  ) {
+    await this.branchAccess.assertAccess(user.restaurantId, branchId);
+    return this.messagingService.getDevLogs(branchId);
+  }
+
+  @Auth('settings.manage')
+  @Post('messaging/test')
+  @UsePipes(new ZodValidationPipe(testMessagingSchema))
+  async testMessaging(
+    @CurrentUser() user: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body() body: TestMessagingDto,
+  ) {
+    await this.branchAccess.assertAccess(user.restaurantId, branchId);
+    return this.messagingService.testChannel(branchId, body.channel, body.to);
   }
 }

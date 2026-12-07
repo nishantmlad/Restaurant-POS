@@ -19,6 +19,17 @@ export class SettingsService {
     private readonly audit: AuditService,
   ) {}
 
+  private withVirtualPrinterFields<T extends { printTemplate?: unknown }>(
+    branch: T,
+  ) {
+    const pt = (branch.printTemplate as any) ?? {};
+    return {
+      ...branch,
+      printerComPort: pt?.bill?.comPort ?? null,
+      printerName: pt?.bill?.printerName ?? null,
+    };
+  }
+
   async get(restaurantId: string, branchId: string) {
     const restaurant = await this.prisma.restaurant.findUnique({
       where: { id: restaurantId },
@@ -29,7 +40,22 @@ export class SettingsService {
     if (!restaurant || !branch) {
       throw new NotFoundException('Restaurant or branch not found');
     }
-    return { restaurant, branch };
+    return { restaurant, branch: this.withVirtualPrinterFields(branch) };
+  }
+
+  async getPosPaymentInfo(restaurantId: string) {
+    const restaurant = await this.prisma.restaurant.findUnique({
+      where: { id: restaurantId },
+      select: {
+        name: true,
+        upiVpa: true,
+        upiPayeeName: true,
+      },
+    });
+    if (!restaurant) {
+      throw new NotFoundException('Restaurant not found');
+    }
+    return restaurant;
   }
 
   async updateRestaurant(
@@ -87,15 +113,38 @@ export class SettingsService {
     // own default (INDIA_GST/EU_VAT/ES_IVA -> inclusive, US_SALES_TAX ->
     // exclusive) — a picker that silently kept the old mode across a
     // regime switch would quietly mis-price every item on that branch.
+    const { printerComPort, printerName, ...restDto } = dto;
+    let mergedPrintTemplate = restDto.printTemplate;
+    if (printerComPort !== undefined || printerName !== undefined) {
+      const existing = await this.prisma.branch.findUnique({
+        where: { id: branchId },
+        select: { printTemplate: true },
+      });
+      const basePt =
+        (restDto.printTemplate as any) ??
+        (existing?.printTemplate as any) ??
+        {};
+      mergedPrintTemplate = {
+        ...basePt,
+        bill: {
+          ...(basePt.bill ?? {}),
+          ...(printerComPort !== undefined ? { comPort: printerComPort } : {}),
+          ...(printerName !== undefined ? { printerName } : {}),
+        },
+      };
+    }
+
     const data =
-      dto.taxRegime && dto.taxMode === undefined
-        ? { ...dto, taxMode: TAX_REGIME_PRESETS[dto.taxRegime].defaultMode }
-        : dto;
+      restDto.taxRegime && restDto.taxMode === undefined
+        ? { ...restDto, taxMode: TAX_REGIME_PRESETS[restDto.taxRegime].defaultMode }
+        : restDto;
     const updated = await this.prisma.branch.update({
       where: { id: branchId },
       data: {
         ...data,
-        printTemplate: data.printTemplate ?? undefined,
+        ...(mergedPrintTemplate !== undefined
+          ? { printTemplate: mergedPrintTemplate ?? undefined }
+          : {}),
       } as any,
     });
     await this.audit.record({
@@ -105,7 +154,7 @@ export class SettingsService {
       entityId: branchId,
       metadata: { changes: dto },
     });
-    return updated;
+    return this.withVirtualPrinterFields(updated);
   }
 
   /**

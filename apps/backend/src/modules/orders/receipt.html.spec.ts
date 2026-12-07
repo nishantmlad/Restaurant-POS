@@ -228,4 +228,163 @@ describe('receipt HTML with VERI*FACTU', () => {
     expect(html).toContain('class="receipt-logo"');
     expect(html).toContain('filter: brightness(0);');
   });
+
+  it('always prints customer name, phone, and address on DELIVERY bills (thermal & sheet)', () => {
+    const deliveryOrder = {
+      ...base.order,
+      type: 'DELIVERY',
+      customer: { name: 'Riya Patel', phone: '9876543210' },
+      deliveryAddress: '101 Ring Road, Vesu',
+      deliveryPincode: '395007',
+      deliveryPhone: '9876543210',
+    };
+    const thermalHtml = buildReceiptHtml({
+      ...base,
+      order: deliveryOrder,
+      template: {
+        printerType: 'thermal',
+        pageSize: '80mm',
+        pageOrientation: 'portrait',
+        showLogo: false,
+        titleSize: 'large',
+        titleStyle: 'bold',
+        fontSize: 'normal',
+        fontThickness: 'bold',
+        fontStyle: 'sans',
+        showAddress: true,
+        showPhone: false,
+        showGstNumber: true,
+        showCustomerDetails: false,
+        showItemTaxRate: true,
+        footerNote: 'Thank you!',
+      },
+    });
+    expect(thermalHtml).toContain('Customer: Riya Patel');
+    expect(thermalHtml).toContain('Phone: 9876543210');
+    expect(thermalHtml).toContain('Address: 101 Ring Road, Vesu, 395007');
+
+    const sheetHtml = buildReceiptHtml({
+      ...base,
+      order: deliveryOrder,
+      template: {
+        printerType: 'mfp',
+        pageSize: 'A4',
+        pageOrientation: 'portrait',
+        showLogo: false,
+        titleSize: 'large',
+        titleStyle: 'bold',
+        fontSize: 'normal',
+        fontThickness: 'bold',
+        fontStyle: 'sans',
+        showAddress: true,
+        showPhone: false,
+        showGstNumber: true,
+        showCustomerDetails: false,
+        showItemTaxRate: true,
+        footerNote: 'Thank you!',
+      },
+    });
+    expect(sheetHtml).toContain('Riya Patel');
+    expect(sheetHtml).toContain('9876543210');
+    expect(sheetHtml).toContain('101 Ring Road, Vesu, 395007');
+  });
+
+  it('renders a Track your delivery QR code on thermal and sheet DELIVERY bills only', () => {
+    const trackingUrl = 'https://pos.example.com/track/ord-123';
+    const thermalHtml = buildReceiptHtml({
+      ...base,
+      order: {
+        ...base.order,
+        type: 'DELIVERY',
+        table: null,
+        trackingUrl,
+      },
+    });
+    expect(thermalHtml).toContain('Track your delivery');
+    expect(thermalHtml).toContain('Scan to view live order status');
+    expect(thermalHtml).toContain('<svg');
+
+    const sheetHtml = buildReceiptHtml({
+      ...base,
+      order: {
+        ...base.order,
+        type: 'DELIVERY',
+        table: null,
+        trackingUrl,
+      },
+      template: {
+        printerType: 'mfp',
+        pageSize: 'A4',
+        pageOrientation: 'portrait',
+        showLogo: false,
+        titleSize: 'large',
+        titleStyle: 'bold',
+        fontSize: 'normal',
+        fontThickness: 'bold',
+        fontStyle: 'sans',
+        showAddress: true,
+        showPhone: false,
+        showGstNumber: true,
+        showCustomerDetails: true,
+        showItemTaxRate: true,
+        footerNote: 'Thank you!',
+      },
+    });
+    expect(sheetHtml).toContain('Track your delivery');
+    expect(sheetHtml).toContain('<svg');
+
+    const dineInHtml = buildReceiptHtml({
+      ...base,
+      order: {
+        ...base.order,
+        type: 'DINE_IN',
+        trackingUrl,
+      },
+    });
+    expect(dineInHtml).not.toContain('Track your delivery');
+  });
+
+  it('prints CASH ON DELIVERY (COD) on DELIVERY HTML bills while omitting payment status on DINE_IN HTML bills', () => {
+    const codDeliveryHtml = buildReceiptHtml({
+      ...base,
+      order: {
+        ...base.order,
+        type: 'DELIVERY',
+        table: null,
+        isProvisional: true,
+        payments: [],
+        amountPaid: 0,
+        balanceDue: 740,
+      },
+    });
+    expect(codDeliveryHtml).toContain('CASH ON DELIVERY (COD)');
+
+    const paidDeliveryHtml = buildReceiptHtml({
+      ...base,
+      order: {
+        ...base.order,
+        type: 'DELIVERY',
+        table: null,
+        isProvisional: false,
+        payments: [{ method: 'UPI', amount: 740 }],
+        amountPaid: 740,
+        balanceDue: 0,
+      },
+    });
+    expect(paidDeliveryHtml).toContain('PAID (UPI)');
+
+    const dineInHtml = buildReceiptHtml({
+      ...base,
+      order: {
+        ...base.order,
+        type: 'DINE_IN',
+        isProvisional: true,
+        payments: [],
+        amountPaid: 0,
+        balanceDue: 740,
+      },
+    });
+    expect(dineInHtml).not.toContain('CASH ON DELIVERY');
+    expect(dineInHtml).not.toContain('PAYMENT PENDING');
+  });
 });

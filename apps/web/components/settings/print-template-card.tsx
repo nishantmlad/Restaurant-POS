@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ChefHat,
   CheckCircle2,
@@ -21,7 +21,7 @@ import { Switch } from "@/components/ui/switch";
 import { StatusNote, useNoteToast } from "@/components/ui/status-note";
 import { useBranch } from "@/hooks/use-branch";
 import { useSettings, useUpdateBranchSettings } from "@/hooks/use-settings";
-import { usePrintTestSlip } from "@/hooks/use-print";
+import { usePrintTestSlip, usePrinterDiagnostics } from "@/hooks/use-print";
 import { ApiError } from "@/lib/api";
 import {
   type BillTemplateDto,
@@ -116,6 +116,7 @@ export function PrintTemplateCard() {
   const updateBranch = useUpdateBranchSettings(branchId);
   const testPrint = usePrintTestSlip(branchId);
   const testKot = usePrintTestSlip(branchId, "kot");
+  const { data: diagnostics } = usePrinterDiagnostics(branchId);
   const { note, clear: clearNote, toast } = useNoteToast();
 
   const branch = settings?.branch;
@@ -138,6 +139,14 @@ export function PrintTemplateCard() {
   // Track changes to enable Save
   const [dirty, setDirty] = useState(false);
 
+  // Sync from server when branch settings load or counter printer changes externally
+  useEffect(() => {
+    if (!branch || dirty) return;
+    const pt = (branch.printTemplate as PrintTemplateDto) ?? {};
+    setBill({ ...DEFAULT_BILL_TEMPLATE, ...(pt.bill ?? {}) });
+    setKot({ ...DEFAULT_KOT_TEMPLATE, ...(pt.kot ?? {}) });
+  }, [branch, dirty]);
+
   const updateBill = (patch: Partial<BillTemplateDto>) => {
     setBill((prev) => ({ ...prev, ...patch }));
     setDirty(true);
@@ -152,13 +161,20 @@ export function PrintTemplateCard() {
   const showSheetPreview =
     previewMode === "sheet" || (previewMode === "auto" && isSheetMode);
 
+  const buildTemplatePayload = (): PrintTemplateDto => ({
+    bill: {
+      ...bill,
+      // Preserve counter printer overrides managed in PrinterDiagnosticsCard
+      comPort: currentTemplate.bill?.comPort ?? bill.comPort,
+      printerName: currentTemplate.bill?.printerName ?? bill.printerName,
+    },
+    kot,
+  });
+
   const handleSave = () => {
     updateBranch.mutate(
       {
-        printTemplate: {
-          bill,
-          kot,
-        },
+        printTemplate: buildTemplatePayload(),
       },
       {
         onSuccess: () => {
@@ -276,6 +292,20 @@ export function PrintTemplateCard() {
           )}
         >
           <ChefHat className="h-4 w-4" /> Kitchen Ticket (KOT)
+          {kot.connection && kot.connection !== "BRANCH_DEFAULT" && (
+            <span
+              className={cn(
+                "rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                activeTab === "kot"
+                  ? "bg-primary-foreground/20 text-primary-foreground"
+                  : "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+              )}
+            >
+              {kot.connection === "NETWORK"
+                ? kot.host || "LAN"
+                : kot.printerName || kot.comPort || "Separate"}
+            </span>
+          )}
         </button>
       </div>
 
@@ -658,7 +688,13 @@ export function PrintTemplateCard() {
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                   <button
                     type="button"
-                    onClick={() => updateKot({ connection: "BRANCH_DEFAULT" })}
+                    onClick={() =>
+                      updateKot({
+                        connection: "BRANCH_DEFAULT",
+                        comPort: null,
+                        printerName: null,
+                      })
+                    }
                     className={cn(
                       "flex flex-col text-left p-3 rounded-xl border transition-all text-xs gap-1",
                       (kot.connection ?? "BRANCH_DEFAULT") === "BRANCH_DEFAULT"
@@ -679,7 +715,18 @@ export function PrintTemplateCard() {
 
                   <button
                     type="button"
-                    onClick={() => updateKot({ connection: "BLUETOOTH", comPort: kot.comPort || "COM8" })}
+                    onClick={() => {
+                      const readyPrinter = diagnostics?.windowsPrinters?.find(
+                        (p) => p.portAvailable !== false && !p.isInError && !p.isOffline,
+                      );
+                      updateKot({
+                        connection: "BLUETOOTH",
+                        printerName: kot.printerName ?? readyPrinter?.name ?? null,
+                        comPort:
+                          kot.comPort ??
+                          (readyPrinter?.port ? readyPrinter.port.replace(/:$/, "") : "COM7"),
+                      });
+                    }}
                     className={cn(
                       "flex flex-col text-left p-3 rounded-xl border transition-all text-xs gap-1",
                       kot.connection === "BLUETOOTH"
@@ -721,29 +768,72 @@ export function PrintTemplateCard() {
                 </div>
 
                 {kot.connection === "BLUETOOTH" && (
-                  <div className="flex flex-col gap-2 pt-2 border-t border-border/80">
+                  <div className="flex flex-col gap-2.5 pt-2 border-t border-border/80">
+                    {diagnostics?.windowsPrinters && diagnostics.windowsPrinters.length > 0 && (
+                      <div className="flex flex-col gap-1.5">
+                        <Label className="text-xs">Select Kitchen Windows Printer</Label>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {diagnostics.windowsPrinters.map((wp) => {
+                            const isReady =
+                              wp.portAvailable !== false && !wp.isInError && !wp.isOffline;
+                            const port = wp.port ? wp.port.replace(/:$/, "") : "";
+                            const selected =
+                              kot.printerName === wp.name ||
+                              (!kot.printerName && port && kot.comPort === port);
+                            return (
+                              <Button
+                                key={wp.name}
+                                type="button"
+                                variant={selected ? "default" : "outline"}
+                                size="sm"
+                                className="h-7 text-[11px] px-2.5 gap-1.5"
+                                onClick={() =>
+                                  updateKot({
+                                    printerName: wp.name,
+                                    comPort: port || null,
+                                  })
+                                }
+                              >
+                                <span
+                                  className={`h-1.5 w-1.5 rounded-full ${
+                                    isReady ? "bg-emerald-500" : "bg-amber-500/70"
+                                  }`}
+                                />
+                                {wp.name}
+                                {port ? ` (${port})` : ""}
+                              </Button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between">
                       <Label className="text-xs">Kitchen Bluetooth / Serial COM Port</Label>
                       <span className="text-[10px] text-muted-foreground">
                         Check in Windows Bluetooth &gt; More Bluetooth settings &gt; COM Ports
                       </span>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Input
-                        placeholder="e.g. COM8"
-                        value={kot.comPort ?? "COM8"}
-                        onChange={(e) => updateKot({ comPort: e.target.value.toUpperCase().trim() })}
+                        placeholder="Auto or e.g. COM7"
+                        value={kot.comPort ?? ""}
+                        onChange={(e) =>
+                          updateKot({
+                            comPort: e.target.value.toUpperCase().trim() || null,
+                            printerName: null,
+                          })
+                        }
                         className="h-8 text-xs font-mono max-w-[140px]"
                       />
-                      <div className="flex items-center gap-1">
-                        {["COM8", "COM4", "COM5", "COM6", "COM3"].map((p) => (
+                      <div className="flex flex-wrap items-center gap-1">
+                        {["COM7", "COM6", "COM5", "COM8"].map((p) => (
                           <Button
                             key={p}
                             type="button"
                             variant={kot.comPort === p ? "default" : "outline"}
                             size="sm"
                             className="h-7 text-[11px] px-2 font-mono"
-                            onClick={() => updateKot({ comPort: p })}
+                            onClick={() => updateKot({ comPort: p, printerName: null })}
                           >
                             {p}
                           </Button>
@@ -885,43 +975,52 @@ export function PrintTemplateCard() {
           )}
 
           {/* Test Printing Quick Action */}
-          <div className="flex items-center gap-2 pt-1">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={testPrint.isPending}
-              onClick={() =>
-                testPrint.mutate(undefined, {
-                  onSuccess: () => toast.success("Test receipt sent to printer!"),
-                  onError: (err) =>
-                    toast.error(
-                      err instanceof ApiError ? err.message : "Printer test failed",
-                    ),
-                })
-              }
-            >
-              <Printer className="mr-1.5 h-3.5 w-3.5" />
-              {testPrint.isPending ? "Sending…" : "Test Thermal Slip"}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={testKot.isPending}
-              onClick={() =>
-                testKot.mutate(undefined, {
-                  onSuccess: () => toast.success("Test KOT sent to printer!"),
-                  onError: (err) =>
-                    toast.error(
-                      err instanceof ApiError ? err.message : "Printer test failed",
-                    ),
-                })
-              }
-            >
-              <ChefHat className="mr-1.5 h-3.5 w-3.5" />
-              {testKot.isPending ? "Sending…" : "Test Kitchen Slip"}
-            </Button>
+          <div className="flex flex-col gap-2 pt-1">
+            <StatusNote note={note} onClear={clearNote} />
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={testPrint.isPending || updateBranch.isPending}
+                onClick={async () => {
+                  try {
+                    if (dirty) {
+                      await updateBranch.mutateAsync({ printTemplate: buildTemplatePayload() });
+                      setDirty(false);
+                    }
+                    await testPrint.mutateAsync();
+                    toast.success("Test receipt sent to printer!");
+                  } catch (err) {
+                    toast.error(err instanceof ApiError ? err.message : "Printer test failed");
+                  }
+                }}
+              >
+                <Printer className="mr-1.5 h-3.5 w-3.5" />
+                {testPrint.isPending ? "Sending…" : "Test Thermal Slip"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={testKot.isPending || updateBranch.isPending}
+                onClick={async () => {
+                  try {
+                    if (dirty) {
+                      await updateBranch.mutateAsync({ printTemplate: buildTemplatePayload() });
+                      setDirty(false);
+                    }
+                    await testKot.mutateAsync();
+                    toast.success("Test KOT sent to printer!");
+                  } catch (err) {
+                    toast.error(err instanceof ApiError ? err.message : "Printer test failed");
+                  }
+                }}
+              >
+                <ChefHat className="mr-1.5 h-3.5 w-3.5" />
+                {testKot.isPending ? "Sending…" : "Test Kitchen Slip"}
+              </Button>
+            </div>
           </div>
         </div>
 

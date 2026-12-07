@@ -13,6 +13,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { OrdersService } from '../orders/orders.service';
 import { PublicMenuService } from './public-menu.service';
 import { buildReceiptHtml } from '../orders/receipt.html';
+import { InventoryService } from '../inventory/inventory.service';
 
 const SERVICE_LABEL = { DINE_IN: 'Dine-in', TAKEAWAY: 'Takeaway' } as const;
 const MAX_ORDER_ATTEMPTS = 3;
@@ -30,6 +31,7 @@ export class PublicKioskService {
     private readonly prisma: PrismaService,
     private readonly ordersService: OrdersService,
     private readonly publicMenu: PublicMenuService,
+    private readonly inventory?: InventoryService,
   ) {}
 
   private async resolveBranch(kioskToken: string) {
@@ -198,6 +200,11 @@ export class PublicKioskService {
           // to the KDS, payment is taken separately at the counter.
           { channel: 'ONLINE', clientRequestId: dto.requestId },
         );
+        // Auto-print kiosk token/receipt on the branch thermal printer
+        // (same as verifyKioskPayment does for online UPI/Razorpay orders).
+        void this.ordersService
+          .printThermalReceipt?.(branch.id, order.orderNumber, true)
+          .catch(() => {});
         return this.present(order, branch.restaurant.currency);
       } catch (err) {
         if (
@@ -248,6 +255,13 @@ export class PublicKioskService {
         message: 'Some items are no longer available',
         unavailableItemIds: unavailable,
       });
+    }
+
+    if (this.inventory) {
+      await this.inventory.assertStockAvailable(
+        branchId,
+        items.map((i) => ({ menuItemId: i.menuItemId, quantity: i.quantity })),
+      );
     }
   }
 

@@ -7,6 +7,12 @@
 // bulk transfer as a fallback for setups where usblp isn't bound.
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
+import {
+  isPrinterHealthy,
+  listWindowsPrinters,
+  pickWindowsThermalPrinter,
+  sendViaWindowsSpooler,
+} from './escpos-winspool';
 
 interface UsbModule {
   getDeviceList(): UsbDeviceLike[];
@@ -141,7 +147,12 @@ async function sendViaCharDevice(
   for (const path of paths) {
     let handle: fs.promises.FileHandle;
     try {
-      handle = await fs.promises.open(path, 'w');
+      // On Windows, opening a COM port with 'w' passes O_TRUNC and fails;
+      // 'r+' opens the existing serial device without truncating.
+      handle = await fs.promises.open(
+        path,
+        process.platform === 'win32' ? 'r+' : 'w',
+      );
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code;
       if (code && ['ENODEV', 'ENXIO', 'ENOENT', 'EACCES'].includes(code))
@@ -327,7 +338,35 @@ export function findPrinterDescriptor(): {
 export async function sendRaw(
   buffer: Buffer,
   portOverride?: string,
+  printerNameOverride?: string,
 ): Promise<void> {
+  if (process.platform === 'win32') {
+    const printers = await listWindowsPrinters();
+    const target = pickWindowsThermalPrinter(printers, {
+      printerName: printerNameOverride,
+      comPort: portOverride,
+    });
+    if (target) {
+      if (target.portAvailable === false) {
+        const ready = printers.find(isPrinterHealthy);
+        const hint = ready
+          ? ` Switch to '${ready.name}' (${ready.port.replace(/:$/, '')}) in Settings > Thermal Printer (or Printout Templates > Kitchen Ticket (KOT)).`
+          : '';
+        throw new PrinterNotFoundError(
+          `Printer '${target.name}' (${target.port.replace(/:$/, '')}) is not connected.${hint}`,
+        );
+      }
+      try {
+        await sendViaWindowsSpooler(target.name, buffer);
+        return;
+      } catch (err) {
+        throw new PrinterNotFoundError(
+          err instanceof Error ? err.message : 'Windows thermal printer failed',
+        );
+      }
+    }
+  }
+
   let charDeviceError: Error | null = null;
   try {
     if (await sendViaCharDevice(buffer, portOverride)) return;
