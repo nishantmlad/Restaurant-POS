@@ -114,7 +114,7 @@ export function SettleOrderDialog({
       return;
     }
     try {
-      if (splitPayMode && !splitPlan.valid) {
+      if (total > 0 && splitPayMode && !splitPlan.valid) {
         toast.error(splitPlan.error || "Enter valid split payment amounts");
         return;
       }
@@ -127,16 +127,19 @@ export function SettleOrderDialog({
                 deliveryPhone: deliveryPhone.trim(),
               }
             : {}),
-          payments: splitPayMode
-            ? splitPlan.payments
-            : [
-                {
-                  method,
-                  amount: total,
-                  tendered: method === "CASH" ? Math.max(total, tendered) : undefined,
-                },
-              ],
-          allowPartial: splitPayMode && splitPlan.partial ? true : undefined,
+          payments:
+            total <= 0
+              ? []
+              : splitPayMode
+                ? splitPlan.payments
+                : [
+                    {
+                      method,
+                      amount: total,
+                      tendered: method === "CASH" ? Math.max(total, tendered) : undefined,
+                    },
+                  ],
+          allowPartial: total > 0 && splitPayMode && splitPlan.partial ? true : undefined,
         },
       });
 
@@ -297,6 +300,11 @@ export function SettleOrderDialog({
                     UPI: {payeeVpa}
                   </p>
                 </>
+              ) : payeeVpa && total <= 0 ? (
+                <div className="py-2 text-xs text-muted-foreground">
+                  <p className="font-semibold text-foreground">No UPI QR needed</p>
+                  <p className="mt-0.5 text-[11px]">Order total is {formatCurrency(total)}.</p>
+                </div>
               ) : (
                 <div className="py-2 text-xs text-muted-foreground">
                   <p className="font-semibold text-foreground">UPI Payee not configured</p>
@@ -338,15 +346,17 @@ export function SettleOrderDialog({
           <Button
             type="button"
             onClick={handleSettle}
-            disabled={checkout.isPending || deliveryMissing || (splitPayMode && !splitPlan.valid)}
+            disabled={checkout.isPending || deliveryMissing || (total > 0 && splitPayMode && !splitPlan.valid)}
             className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
           >
             <CheckCircle2 className="h-4 w-4 mr-1.5" />
             {checkout.isPending
               ? "Settling…"
-              : splitPayMode && splitPlan.partial
-                ? `Record Part Payment (${formatCurrency(splitPlan.applied)})`
-                : `Confirm Payment (${formatCurrency(total)})`}
+              : total <= 0
+                ? `Complete Order (${formatCurrency(0)})`
+                : splitPayMode && splitPlan.partial
+                  ? `Record Part Payment (${formatCurrency(splitPlan.applied)})`
+                  : `Confirm Payment (${formatCurrency(total)})`}
           </Button>
         </DialogFooter>
       </DialogContent>
