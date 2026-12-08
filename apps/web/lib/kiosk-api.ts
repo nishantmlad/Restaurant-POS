@@ -46,6 +46,7 @@ export interface KioskMenu {
   services: { dineIn: boolean; takeaway: boolean };
   upiVpa?: string | null;
   upiPayeeName?: string | null;
+  upiEnabled?: boolean;
   paymentGateway?: {
     enabled: boolean;
     testMode: boolean;

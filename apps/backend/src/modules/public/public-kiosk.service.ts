@@ -90,6 +90,7 @@ export class PublicKioskService {
       },
       upiVpa: branch.restaurant.upiVpa ?? null,
       upiPayeeName: branch.restaurant.upiPayeeName ?? branch.restaurant.name,
+      upiEnabled: branch.restaurant.upiPaymentEnabled,
       paymentGateway,
       // Empty categories are not worth a button on a touchscreen.
       categories: categories.filter((c) => c.items.length > 0),

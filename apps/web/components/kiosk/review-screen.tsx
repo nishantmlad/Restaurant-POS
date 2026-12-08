@@ -119,7 +119,7 @@ export function ReviewScreen({
                   </div>
                 </button>
 
-                {menu.upiVpa && (
+                {menu.upiEnabled !== false && menu.upiVpa && (
                   <button
                     type="button"
                     onClick={() => onSelectPaymentMethod("UPI")}

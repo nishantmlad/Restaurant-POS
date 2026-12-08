@@ -116,6 +116,8 @@ export default function SettingsPage() {
 
       {data && <OnlineOrdersCard key={data.branch.id} branchId={branchId} branch={data.branch} />}
 
+      {data && <OrderTypesCard key={`order-types-${data.restaurant.id}`} branchId={branchId} restaurant={data.restaurant} />}
+
       {data && <KioskCard key={`kiosk-${data.branch.id}`} branchId={branchId} branch={data.branch} />}
 
       <NotificationSettingsCard />
@@ -124,6 +126,89 @@ export default function SettingsPage() {
 
       <PrintTemplateCard />
     </div>
+  );
+}
+
+function OrderTypesCard({
+  branchId,
+  restaurant,
+}: {
+  branchId: string | null;
+  restaurant: RestaurantSettings;
+}) {
+  const update = useUpdateRestaurantSettings(branchId);
+  const toggle = (
+    field: "dineInEnabled" | "takeawayEnabled" | "deliveryEnabled",
+    value: boolean,
+  ) =>
+    update.mutate(
+      { [field]: value },
+      {
+        onSuccess: () => toast.success("Order type settings saved"),
+        onError: (err) => toast.error(err instanceof ApiError ? err.message : "Could not save"),
+      },
+    );
+
+  const rows: Array<{
+    id: string;
+    field: "dineInEnabled" | "takeawayEnabled" | "deliveryEnabled";
+    label: string;
+    description: string;
+    checked: boolean;
+  }> = [
+    {
+      id: "order-type-dinein",
+      field: "dineInEnabled",
+      label: "Dine-in",
+      description: "Show Dine-in option on POS and order screens",
+      checked: restaurant.dineInEnabled,
+    },
+    {
+      id: "order-type-takeaway",
+      field: "takeawayEnabled",
+      label: "Takeaway",
+      description: "Show Takeaway option on POS and order screens",
+      checked: restaurant.takeawayEnabled,
+    },
+    {
+      id: "order-type-delivery",
+      field: "deliveryEnabled",
+      label: "Delivery",
+      description: "Show Delivery option on POS and order screens",
+      checked: restaurant.deliveryEnabled,
+    },
+  ];
+
+  return (
+    <Card className="flex flex-col gap-4 p-6">
+      <div>
+        <h2 className="text-[18px] font-medium text-foreground">Order types</h2>
+        <p className="text-xs text-muted-foreground">
+          Control which service types are available across POS and order management.
+        </p>
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {rows.map((row) => (
+          <div
+            key={row.id}
+            className="flex items-center justify-between gap-4 rounded-lg border border-border px-3.5 py-2.5"
+          >
+            <div className="flex flex-col gap-0.5">
+              <Label htmlFor={row.id} className="text-sm font-medium cursor-pointer">
+                {row.label}
+              </Label>
+              <span className="text-xs text-muted-foreground">{row.description}</span>
+            </div>
+            <Switch
+              id={row.id}
+              checked={row.checked}
+              disabled={update.isPending}
+              onCheckedChange={(v) => toggle(row.field, v)}
+            />
+          </div>
+        ))}
+      </div>
+    </Card>
   );
 }
 
@@ -227,8 +312,6 @@ function GeneralSettingsForm({
   const [logoUrl, setLogoUrl] = useState<string | null>(restaurant.logoUrl);
   const [currency, setCurrency] = useState(restaurant.currency);
   const [timezone, setTimezone] = useState(restaurant.timezone);
-  const [upiVpa, setUpiVpa] = useState(restaurant.upiVpa ?? "");
-  const [upiPayeeName, setUpiPayeeName] = useState(restaurant.upiPayeeName ?? "");
   const [loyaltyPointValue, setLoyaltyPointValue] = useState(restaurant.loyaltyPointValue);
   const [loyaltyEarnPerCurrency, setLoyaltyEarnPerCurrency] = useState(
     String(restaurant.loyaltyEarnPerCurrency),
@@ -311,8 +394,6 @@ function GeneralSettingsForm({
         logoUrl,
         currency,
         timezone,
-        upiVpa: upiVpa.trim() || null,
-        upiPayeeName: upiPayeeName.trim() || null,
         loyaltyPointValue: Number(loyaltyPointValue) || 0,
         loyaltyEarnPerCurrency: Number(loyaltyEarnPerCurrency) || 1,
       },
@@ -548,32 +629,6 @@ function GeneralSettingsForm({
               {restaurantErrors.loyaltyPointValue && (
                 <p className="text-xs font-medium text-destructive">{restaurantErrors.loyaltyPointValue}</p>
               )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="r-upi">UPI id (for QR payments)</Label>
-              <Input
-                id="r-upi"
-                value={upiVpa}
-                onChange={(e) => setUpiVpa(e.target.value)}
-                placeholder="yourshop@okbank"
-                autoComplete="off"
-              />
-              <p className="text-xs text-muted-foreground">
-                Shown as a scannable QR at checkout and on the customer display, with the exact bill amount filled in.
-              </p>
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="r-upi-name">UPI payee name</Label>
-              <Input
-                id="r-upi-name"
-                value={upiPayeeName}
-                onChange={(e) => setUpiPayeeName(e.target.value)}
-                placeholder={name}
-                maxLength={60}
-              />
             </div>
           </div>
 

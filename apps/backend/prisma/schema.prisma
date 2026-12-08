@@ -58,6 +58,18 @@ model Restaurant {
   upiVpa       String?
   upiPayeeName String?
 
+  // System-wide payment method toggles (Settings -> Payment Method)
+  cashPaymentEnabled  Boolean @default(true)
+  upiPaymentEnabled   Boolean @default(true)
+  cardPaymentEnabled  Boolean @default(true)
+  otherPaymentEnabled Boolean @default(true)
+  codPaymentEnabled   Boolean @default(true)
+
+  // System-wide order type toggles (Settings -> General)
+  dineInEnabled   Boolean @default(true)
+  takeawayEnabled Boolean @default(true)
+  deliveryEnabled Boolean @default(true)
+
   // Loyalty program config — previously hardcoded constants in
   // OrdersService, now per-restaurant and settings-editable. Point value
   // is the currency amount 1 redeemed point is worth; earn rate is how

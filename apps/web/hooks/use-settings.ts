@@ -6,6 +6,7 @@ import type {
   MaskedMessagingSettings,
   MessagingSettingsDto,
   MessagingStatus,
+  PaymentMethodDto,
   PrintTemplateDto,
   RestaurantSettingsDto,
   TaxMode,
@@ -24,6 +25,14 @@ export interface RestaurantSettings {
   timezone: string;
   upiVpa: string | null;
   upiPayeeName: string | null;
+  cashPaymentEnabled: boolean;
+  upiPaymentEnabled: boolean;
+  cardPaymentEnabled: boolean;
+  otherPaymentEnabled: boolean;
+  codPaymentEnabled: boolean;
+  dineInEnabled: boolean;
+  takeawayEnabled: boolean;
+  deliveryEnabled: boolean;
   loyaltyPointValue: string;
   loyaltyEarnPerCurrency: number;
 }
@@ -66,14 +75,46 @@ export function useSettings(branchId: string | null) {
   });
 }
 
+export interface PosPaymentInfo {
+  name: string;
+  upiVpa: string | null;
+  upiPayeeName: string | null;
+  cashPaymentEnabled: boolean;
+  upiPaymentEnabled: boolean;
+  cardPaymentEnabled: boolean;
+  otherPaymentEnabled: boolean;
+  codPaymentEnabled: boolean;
+  dineInEnabled: boolean;
+  takeawayEnabled: boolean;
+  deliveryEnabled: boolean;
+}
+
 export function usePosPaymentInfo() {
   return useQuery({
     queryKey: ["settings", "pos-payment-info"],
-    queryFn: () =>
-      api.get<{ name: string; upiVpa: string | null; upiPayeeName: string | null }>(
-        "/settings/pos-payment-info",
-      ),
+    queryFn: () => api.get<PosPaymentInfo>("/settings/pos-payment-info"),
   });
+}
+
+export function getEnabledPaymentMethods(
+  info?: Partial<PosPaymentInfo> | null,
+): PaymentMethodDto[] {
+  const methods: PaymentMethodDto[] = [];
+  if (info?.cashPaymentEnabled ?? true) methods.push("CASH");
+  if (info?.cardPaymentEnabled ?? true) methods.push("CARD");
+  if (info?.upiPaymentEnabled ?? true) methods.push("UPI");
+  if (info?.otherPaymentEnabled ?? true) methods.push("OTHER");
+  return methods;
+}
+
+export function getEnabledOrderTypes(
+  info?: Partial<PosPaymentInfo> | null,
+): Array<"DINE_IN" | "TAKEAWAY" | "DELIVERY"> {
+  const types: Array<"DINE_IN" | "TAKEAWAY" | "DELIVERY"> = [];
+  if (info?.dineInEnabled ?? true) types.push("DINE_IN");
+  if (info?.takeawayEnabled ?? true) types.push("TAKEAWAY");
+  if (info?.deliveryEnabled ?? true) types.push("DELIVERY");
+  return types;
 }
 
 export function useUpdateRestaurantSettings(branchId: string | null) {

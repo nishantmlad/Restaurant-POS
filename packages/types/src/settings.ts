@@ -23,6 +23,14 @@ export const restaurantSettingsSchema = z.object({
     .optional()
     .nullable(),
   upiPayeeName: z.string().trim().max(60).optional().nullable(),
+  cashPaymentEnabled: z.boolean().optional(),
+  upiPaymentEnabled: z.boolean().optional(),
+  cardPaymentEnabled: z.boolean().optional(),
+  otherPaymentEnabled: z.boolean().optional(),
+  codPaymentEnabled: z.boolean().optional(),
+  dineInEnabled: z.boolean().optional(),
+  takeawayEnabled: z.boolean().optional(),
+  deliveryEnabled: z.boolean().optional(),
   loyaltyPointValue: z.coerce.number().min(0).optional(),
   loyaltyEarnPerCurrency: z.coerce.number().int().positive().optional(),
 });

@@ -302,6 +302,9 @@ export class OrdersService {
     } = {},
   ) {
     const channel = options.channel ?? 'STAFF';
+    if (channel === 'STAFF') {
+      await this.assertOrderTypeEnabled(branchId, dto.type);
+    }
     // Online orders wait for a staff member to accept them unless this
     // branch is set to auto-confirm (Settings > Online orders).
     let acceptance: 'NOT_REQUIRED' | 'PENDING' | 'ACCEPTED' = 'NOT_REQUIRED';
@@ -1665,6 +1668,10 @@ export class OrdersService {
       where: { id: branchId },
       include: { restaurant: true },
     });
+    this.assertPaymentMethodsEnabled(
+      branch.restaurant,
+      dto.payments.map((p) => p.method),
+    );
     const loyaltyEarnPerCurrency = branch.restaurant.loyaltyEarnPerCurrency;
 
     // A customer can be attached at billing time instead of when the order
@@ -2830,6 +2837,58 @@ export class OrdersService {
     return updated;
   }
 
+  private async assertOrderTypeEnabled(branchId: string, type: string) {
+    const branch = await this.prisma.branch.findUnique({
+      where: { id: branchId },
+      select: {
+        restaurant: {
+          select: {
+            dineInEnabled: true,
+            takeawayEnabled: true,
+            deliveryEnabled: true,
+          },
+        },
+      },
+    });
+    if (!branch) return;
+    const typeFlagMap: Record<string, { enabled: boolean; label: string }> = {
+      DINE_IN: { enabled: branch.restaurant.dineInEnabled, label: 'Dine-in' },
+      TAKEAWAY: { enabled: branch.restaurant.takeawayEnabled, label: 'Takeaway' },
+      DELIVERY: { enabled: branch.restaurant.deliveryEnabled, label: 'Delivery' },
+    };
+    const entry = typeFlagMap[type];
+    if (entry && !entry.enabled) {
+      throw new BadRequestException(
+        `${entry.label} orders are currently disabled in Settings`,
+      );
+    }
+  }
+
+  private assertPaymentMethodsEnabled(
+    restaurant: {
+      cashPaymentEnabled: boolean;
+      upiPaymentEnabled: boolean;
+      cardPaymentEnabled: boolean;
+      otherPaymentEnabled: boolean;
+    },
+    methods: string[],
+  ) {
+    const methodFlagMap: Record<string, { enabled: boolean; label: string }> = {
+      CASH: { enabled: restaurant.cashPaymentEnabled, label: 'Cash' },
+      UPI: { enabled: restaurant.upiPaymentEnabled, label: 'UPI' },
+      CARD: { enabled: restaurant.cardPaymentEnabled, label: 'Card' },
+      OTHER: { enabled: restaurant.otherPaymentEnabled, label: 'Other' },
+    };
+    for (const method of methods) {
+      const entry = methodFlagMap[method];
+      if (entry && !entry.enabled) {
+        throw new BadRequestException(
+          `${entry.label} payment is currently disabled in Settings -> Payment Method`,
+        );
+      }
+    }
+  }
+
   async markCashOnDelivery(
     branchId: string,
     orderId: string,
@@ -2848,6 +2907,16 @@ export class OrdersService {
     if (order.status !== 'OPEN') {
       throw new BadRequestException(
         'Only open delivery orders can be marked as Cash on Delivery',
+      );
+    }
+
+    const branch = await this.prisma.branch.findUnique({
+      where: { id: branchId },
+      select: { restaurant: { select: { codPaymentEnabled: true } } },
+    });
+    if (branch && !branch.restaurant.codPaymentEnabled) {
+      throw new BadRequestException(
+        'Cash on Delivery (COD) is disabled in Settings -> Payment Method',
       );
     }
 

@@ -142,6 +142,7 @@ export function SplitPaymentEditor({
   upiName,
   orderId,
   orderNumber,
+  enabledMethods,
 }: {
   rows: SplitPaymentRow[];
   onChange: (next: SplitPaymentRow[]) => void;
@@ -150,8 +151,12 @@ export function SplitPaymentEditor({
   upiName?: string | null;
   orderId: string;
   orderNumber: string;
+  enabledMethods?: PaymentMethodDto[];
 }) {
   const plan = planSplitPayments(rows, remainingDue);
+  const availableOptions = enabledMethods
+    ? METHOD_OPTIONS.filter((opt) => enabledMethods.includes(opt.value))
+    : METHOD_OPTIONS;
 
   const updateRow = (index: number, patch: Partial<SplitPaymentRow>) => {
     const next = rows.map((r, i) => (i === index ? { ...r, ...patch } : r));
@@ -171,7 +176,9 @@ export function SplitPaymentEditor({
   const addRow = () => {
     const used = new Set(rows.map((r) => r.method));
     const nextMethod =
-      METHOD_OPTIONS.find((m) => !used.has(m.value))?.value ?? "CARD";
+      availableOptions.find((m) => !used.has(m.value))?.value ??
+      availableOptions[0]?.value ??
+      "CASH";
     onChange([...rows, { method: nextMethod, amountText: "" }]);
   };
 
@@ -203,7 +210,7 @@ export function SplitPaymentEditor({
               }
               className="h-10 w-24 shrink-0 rounded-md border border-input bg-background px-2 text-sm font-medium"
             >
-              {METHOD_OPTIONS.map((opt) => (
+              {availableOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>

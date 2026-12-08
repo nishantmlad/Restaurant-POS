@@ -37,7 +37,11 @@ import {
   type CreatedOrder,
 } from "@/hooks/use-orders";
 import { usePrintKot, usePrintOrderUsb, type PrintJobResult } from "@/hooks/use-print";
-import { usePosPaymentInfo, useSettings } from "@/hooks/use-settings";
+import {
+  getEnabledPaymentMethods,
+  usePosPaymentInfo,
+  useSettings,
+} from "@/hooks/use-settings";
 import { api, ApiError } from "@/lib/api";
 import { discountSummary, parseMoney, planPayment } from "@/lib/bill";
 import { formatCurrency } from "@/lib/format";
@@ -221,6 +225,32 @@ export function CheckoutPanel({
 
   const { data: settings } = useSettings(branchId);
   const { data: posPayment } = usePosPaymentInfo();
+  const paymentInfo = posPayment ?? settings?.restaurant;
+  const enabledMethods = useMemo(
+    () => getEnabledPaymentMethods(paymentInfo),
+    [paymentInfo],
+  );
+  const codEnabled = paymentInfo?.codPaymentEnabled ?? true;
+
+  useEffect(() => {
+    if (enabledMethods.length > 0 && !enabledMethods.includes(method)) {
+      setMethod(enabledMethods[0]);
+    }
+  }, [enabledMethods, method]);
+
+  useEffect(() => {
+    if (enabledMethods.length === 0) return;
+    const hasDisabled = splitRows.some((r) => !enabledMethods.includes(r.method));
+    if (hasDisabled) {
+      setSplitRows((prev) =>
+        prev.map((r, i) =>
+          enabledMethods.includes(r.method)
+            ? r
+            : { ...r, method: enabledMethods[i % enabledMethods.length] },
+        ),
+      );
+    }
+  }, [enabledMethods, splitRows]);
 
   // What the guest has typed in, as numbers. Once a payment has been taken the
   // server locks the figures, so these stop mattering (and are not sent).
@@ -976,15 +1006,21 @@ export function CheckoutPanel({
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2">
                 <Label>Payment method</Label>
-                <button
-                  type="button"
-                  onClick={() => setSplitPayMode((v) => !v)}
-                  className="text-xs font-semibold text-primary hover:underline cursor-pointer"
-                >
-                  {splitPayMode ? "Single payment" : "+ Split payment (Cash + UPI)"}
-                </button>
+                {enabledMethods.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSplitPayMode((v) => !v)}
+                    className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    {splitPayMode ? "Single payment" : "+ Split payment (Cash + UPI)"}
+                  </button>
+                )}
               </div>
-              {splitPayMode ? (
+              {enabledMethods.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
+                  No payment methods are enabled in Settings → Payment Method.
+                </p>
+              ) : splitPayMode ? (
                 <SplitPaymentEditor
                   rows={splitRows}
                   onChange={setSplitRows}
@@ -993,9 +1029,10 @@ export function CheckoutPanel({
                   upiName={upiName}
                   orderId={order.id}
                   orderNumber={order.orderNumber}
+                  enabledMethods={enabledMethods}
                 />
               ) : (
-                <PaymentMethodButtons methods={METHODS} value={method} onChange={setMethod} />
+                <PaymentMethodButtons methods={enabledMethods} value={method} onChange={setMethod} />
               )}
             </div>
           )}
@@ -1105,7 +1142,14 @@ export function CheckoutPanel({
 
         <Button
           className="h-12 text-base"
-          disabled={checkout.isPending || !bill || repricing || !plan.valid || deliveryBillingMissing}
+          disabled={
+            checkout.isPending ||
+            !bill ||
+            repricing ||
+            !plan.valid ||
+            deliveryBillingMissing ||
+            (remainingDue > 0 && enabledMethods.length === 0)
+          }
           onClick={handleCheckout}
         >
           {checkout.isPending
@@ -1117,7 +1161,7 @@ export function CheckoutPanel({
                 : "Complete payment"}
         </Button>
 
-        {isDeliveryOrder && remainingDue > 0 && !hasPayments && (
+        {isDeliveryOrder && codEnabled && remainingDue > 0 && !hasPayments && (
           <Button
             type="button"
             variant="outline"

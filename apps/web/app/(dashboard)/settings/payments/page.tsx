@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Copy, ExternalLink, HelpCircle, KeyRound, Loader2, ShieldCheck, Zap } from "lucide-react";
+import { Banknote, CheckCircle2, Copy, CreditCard, ExternalLink, HelpCircle, KeyRound, Loader2, QrCode, ShieldCheck, Truck, Wallet, Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -12,6 +12,8 @@ import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { useBranch } from "@/hooks/use-branch";
+import { useSettings, useUpdateRestaurantSettings } from "@/hooks/use-settings";
 import { api, ApiError } from "@/lib/api";
 
 interface PaymentGatewayConfig {
@@ -114,6 +116,8 @@ export default function PaymentGatewaySettingsPage() {
       </div>
 
       <SettingsTabs />
+
+      <PaymentMethodsCard />
 
       {isLoading || !config ? (
         <Card className="p-6">
@@ -301,6 +305,193 @@ export default function PaymentGatewaySettingsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+function PaymentMethodsCard() {
+  const { branchId } = useBranch();
+  const { data, isLoading } = useSettings(branchId);
+  const updateRestaurant = useUpdateRestaurantSettings(branchId);
+  const restaurant = data?.restaurant;
+
+  const [upiVpa, setUpiVpa] = useState("");
+  const [upiPayeeName, setUpiPayeeName] = useState("");
+
+  useEffect(() => {
+    if (restaurant) {
+      setUpiVpa(restaurant.upiVpa ?? "");
+      setUpiPayeeName(restaurant.upiPayeeName ?? "");
+    }
+  }, [restaurant?.id, restaurant?.upiVpa, restaurant?.upiPayeeName]);
+
+  if (isLoading || !restaurant) {
+    return (
+      <Card className="p-6">
+        <Skeleton className="h-48 w-full rounded-xl" />
+      </Card>
+    );
+  }
+
+  const toggleMethod = (
+    field:
+      | "cashPaymentEnabled"
+      | "upiPaymentEnabled"
+      | "cardPaymentEnabled"
+      | "otherPaymentEnabled"
+      | "codPaymentEnabled",
+    value: boolean,
+  ) => {
+    updateRestaurant.mutate(
+      { [field]: value },
+      {
+        onSuccess: () => toast.success("Payment method updated"),
+        onError: (err) => toast.error(err instanceof ApiError ? err.message : "Could not update"),
+      },
+    );
+  };
+
+  const handleSaveUpi = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateRestaurant.mutate(
+      {
+        upiVpa: upiVpa.trim() || null,
+        upiPayeeName: upiPayeeName.trim() || null,
+      },
+      {
+        onSuccess: () => toast.success("UPI details saved"),
+        onError: (err) => toast.error(err instanceof ApiError ? err.message : "Could not save UPI details"),
+      },
+    );
+  };
+
+  const toggles: Array<{
+    id: string;
+    field:
+      | "cashPaymentEnabled"
+      | "upiPaymentEnabled"
+      | "cardPaymentEnabled"
+      | "otherPaymentEnabled"
+      | "codPaymentEnabled";
+    label: string;
+    description: string;
+    checked: boolean;
+    icon: typeof Banknote;
+  }> = [
+    {
+      id: "pm-cash",
+      field: "cashPaymentEnabled",
+      label: "Cash",
+      description: "Display Cash option on POS & payment screens",
+      checked: restaurant.cashPaymentEnabled,
+      icon: Banknote,
+    },
+    {
+      id: "pm-upi",
+      field: "upiPaymentEnabled",
+      label: "UPI",
+      description: "Display UPI option & QR on payment screens and Kiosk",
+      checked: restaurant.upiPaymentEnabled,
+      icon: QrCode,
+    },
+    {
+      id: "pm-card",
+      field: "cardPaymentEnabled",
+      label: "Card",
+      description: "Display Card option on POS & payment screens",
+      checked: restaurant.cardPaymentEnabled,
+      icon: CreditCard,
+    },
+    {
+      id: "pm-other",
+      field: "otherPaymentEnabled",
+      label: "Other",
+      description: "Display Other payment option on POS & payment screens",
+      checked: restaurant.otherPaymentEnabled,
+      icon: Wallet,
+    },
+    {
+      id: "pm-cod",
+      field: "codPaymentEnabled",
+      label: "Cash on Delivery (COD)",
+      description: "Display Cash on Delivery button on delivery checkout",
+      checked: restaurant.codPaymentEnabled,
+      icon: Truck,
+    },
+  ];
+
+  return (
+    <Card className="p-6 flex flex-col gap-5">
+      <div className="border-b border-border/80 pb-4">
+        <h2 className="text-lg font-semibold text-foreground">Payment Methods</h2>
+        <p className="text-xs text-muted-foreground">
+          Enable or disable payment options across POS checkout, order settlement, delivery COD, and Kiosk.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {toggles.map((item) => {
+          const Icon = item.icon;
+          return (
+            <div
+              key={item.id}
+              className="flex items-center justify-between gap-4 rounded-xl border border-border px-4 py-3"
+            >
+              <div className="flex items-start gap-3">
+                <Icon className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                <div className="flex flex-col gap-0.5">
+                  <Label htmlFor={item.id} className="text-sm font-medium cursor-pointer">
+                    {item.label}
+                  </Label>
+                  <span className="text-xs text-muted-foreground">{item.description}</span>
+                </div>
+              </div>
+              <Switch
+                id={item.id}
+                checked={item.checked}
+                disabled={updateRestaurant.isPending}
+                onCheckedChange={(v) => toggleMethod(item.field, v)}
+              />
+            </div>
+          );
+        })}
+      </div>
+
+      {restaurant.upiPaymentEnabled && (
+        <form
+          onSubmit={handleSaveUpi}
+          className="flex flex-col gap-4 rounded-xl border border-border/80 bg-muted/20 p-4"
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="pm-upi-vpa">UPI ID (for QR payments)</Label>
+              <Input
+                id="pm-upi-vpa"
+                value={upiVpa}
+                onChange={(e) => setUpiVpa(e.target.value)}
+                placeholder="yourshop@okbank"
+                autoComplete="off"
+              />
+              <p className="text-xs text-muted-foreground">
+                Shown as a scannable QR at checkout, Kiosk, and customer display.
+              </p>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="pm-upi-name">UPI Payee Name</Label>
+              <Input
+                id="pm-upi-name"
+                value={upiPayeeName}
+                onChange={(e) => setUpiPayeeName(e.target.value)}
+                placeholder={restaurant.name}
+                maxLength={60}
+              />
+            </div>
+          </div>
+          <Button type="submit" disabled={updateRestaurant.isPending} className="self-start" size="sm">
+            {updateRestaurant.isPending ? "Saving…" : "Save UPI details"}
+          </Button>
+        </form>
+      )}
+    </Card>
   );
 }
 

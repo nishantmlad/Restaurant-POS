@@ -2,7 +2,7 @@
 
 import { ChevronLeft, Maximize2, Minimize2, MonitorSmartphone, ShoppingCart } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { StatusNote, useNoteToast } from "@/components/ui/status-note";
 import { publishDisplay, subscribeDisplayRequests } from "@/lib/customer-display";
 import { BranchNotice } from "@/components/layout/branch-notice";
@@ -17,7 +17,11 @@ import { ProductGrid } from "@/components/pos/product-grid";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useBranch } from "@/hooks/use-branch";
-import { useSettings } from "@/hooks/use-settings";
+import {
+  getEnabledOrderTypes,
+  usePosPaymentInfo,
+  useSettings,
+} from "@/hooks/use-settings";
 import type { MenuItem } from "@/hooks/use-menu";
 import {
   useAddOrderItems,
@@ -42,6 +46,11 @@ export default function PosPage() {
 function PosPageInner() {
   const { branchId, isLoading: branchLoading } = useBranch();
   const { data: settings } = useSettings(branchId);
+  const { data: posPayment } = usePosPaymentInfo();
+  const enabledOrderTypes = useMemo(
+    () => getEnabledOrderTypes(posPayment ?? settings?.restaurant),
+    [posPayment, settings?.restaurant],
+  );
   const { note, clear: clearNote, toast } = useNoteToast();
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [timeStr, setTimeStr] = useState("");
@@ -112,6 +121,12 @@ function PosPageInner() {
 
   const [lines, setLines] = useState<CartLine[]>([]);
   const [orderType, setOrderType] = useState<PosOrderType>("DINE_IN");
+
+  useEffect(() => {
+    if (enabledOrderTypes.length > 0 && !enabledOrderTypes.includes(orderType)) {
+      setOrderType(enabledOrderTypes[0]);
+    }
+  }, [enabledOrderTypes, orderType]);
   const [delivery, setDelivery] = useState<DeliveryDetails>({ name: "", address: "", pincode: "", phone: "" });
   const [scheduledFor, setScheduledFor] = useState("");
   const [tableId, setTableIdRaw] = useState(preselectedTableId);
@@ -513,6 +528,7 @@ function PosPageInner() {
                 selectedBillId={isCreatingNewBill ? "NEW" : (existingOrder?.id ?? null)}
                 onSelectBill={setSelectedBillId}
                 checkingTable={checkingTable}
+                enabledOrderTypes={enabledOrderTypes}
                 delivery={delivery}
                 onDeliveryChange={setDelivery}
                 scheduledFor={scheduledFor}

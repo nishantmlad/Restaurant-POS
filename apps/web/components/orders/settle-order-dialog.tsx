@@ -1,13 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Banknote, CheckCircle2, CreditCard, DollarSign, Printer, QrCode } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCheckoutOrder } from "@/hooks/use-orders";
-import { usePosPaymentInfo, useSettings } from "@/hooks/use-settings";
+import {
+  getEnabledPaymentMethods,
+  usePosPaymentInfo,
+  useSettings,
+} from "@/hooks/use-settings";
 import {
   planSplitPayments,
   SplitPaymentEditor,
@@ -64,19 +68,46 @@ export function SettleOrderDialog({
   const [deliveryName, setDeliveryName] = useState("");
   const [deliveryPhone, setDeliveryPhone] = useState("");
 
+  const checkout = useCheckoutOrder(branchId);
+  const { data: settings } = useSettings(branchId);
+  const { data: posPayment } = usePosPaymentInfo();
+  const enabledMethodKeys = useMemo(
+    () => getEnabledPaymentMethods(posPayment ?? settings?.restaurant),
+    [posPayment, settings?.restaurant],
+  );
+  const visibleMethods = useMemo(
+    () => METHODS.filter((m) => enabledMethodKeys.includes(m.key)),
+    [enabledMethodKeys],
+  );
+
   // Reset payment method, delivery billing details and cash tendered whenever a new order is opened
   useEffect(() => {
     if (open && order) {
-      setMethod("CASH");
+      setMethod(enabledMethodKeys[0] ?? "CASH");
       setTenderedStr("");
       setDeliveryName(order.guestName || order.customer?.name || "");
       setDeliveryPhone(order.deliveryPhone || order.customer?.phone || "");
     }
-  }, [open, order]);
+  }, [open, order, enabledMethodKeys]);
 
-  const checkout = useCheckoutOrder(branchId);
-  const { data: settings } = useSettings(branchId);
-  const { data: posPayment } = usePosPaymentInfo();
+  useEffect(() => {
+    if (enabledMethodKeys.length > 0 && !enabledMethodKeys.includes(method)) {
+      setMethod(enabledMethodKeys[0]);
+    }
+  }, [enabledMethodKeys, method]);
+
+  useEffect(() => {
+    if (enabledMethodKeys.length === 0) return;
+    if (splitRows.some((r) => !enabledMethodKeys.includes(r.method))) {
+      setSplitRows((prev) =>
+        prev.map((r, i) =>
+          enabledMethodKeys.includes(r.method)
+            ? r
+            : { ...r, method: enabledMethodKeys[i % enabledMethodKeys.length] },
+        ),
+      );
+    }
+  }, [enabledMethodKeys, splitRows]);
 
   if (!order) return null;
 
@@ -216,15 +247,21 @@ export function SettleOrderDialog({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <Label className="text-xs font-semibold text-muted-foreground">Payment Method</Label>
-              <button
-                type="button"
-                onClick={() => setSplitPayMode((v) => !v)}
-                className="text-xs font-semibold text-primary hover:underline cursor-pointer"
-              >
-                {splitPayMode ? "Single payment" : "+ Split payment (Cash + UPI)"}
-              </button>
+              {visibleMethods.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSplitPayMode((v) => !v)}
+                  className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                >
+                  {splitPayMode ? "Single payment" : "+ Split payment (Cash + UPI)"}
+                </button>
+              )}
             </div>
-            {splitPayMode ? (
+            {visibleMethods.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
+                No payment methods are enabled in Settings → Payment Method.
+              </p>
+            ) : splitPayMode ? (
               <SplitPaymentEditor
                 rows={splitRows}
                 onChange={setSplitRows}
@@ -233,10 +270,14 @@ export function SettleOrderDialog({
                 upiName={payeeName}
                 orderId={order.id}
                 orderNumber={order.orderNumber}
+                enabledMethods={enabledMethodKeys}
               />
             ) : (
-              <div className="grid grid-cols-4 gap-2">
-                {METHODS.map((m) => {
+              <div
+                className="grid gap-2"
+                style={{ gridTemplateColumns: `repeat(${visibleMethods.length}, minmax(0, 1fr))` }}
+              >
+                {visibleMethods.map((m) => {
                   const Icon = m.icon;
                   const active = method === m.key;
                   return (
@@ -346,7 +387,12 @@ export function SettleOrderDialog({
           <Button
             type="button"
             onClick={handleSettle}
-            disabled={checkout.isPending || deliveryMissing || (total > 0 && splitPayMode && !splitPlan.valid)}
+            disabled={
+              checkout.isPending ||
+              deliveryMissing ||
+              (total > 0 && visibleMethods.length === 0) ||
+              (total > 0 && splitPayMode && !splitPlan.valid)
+            }
             className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
           >
             <CheckCircle2 className="h-4 w-4 mr-1.5" />

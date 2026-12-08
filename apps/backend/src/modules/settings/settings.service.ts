@@ -50,6 +50,14 @@ export class SettingsService {
         name: true,
         upiVpa: true,
         upiPayeeName: true,
+        cashPaymentEnabled: true,
+        upiPaymentEnabled: true,
+        cardPaymentEnabled: true,
+        otherPaymentEnabled: true,
+        codPaymentEnabled: true,
+        dineInEnabled: true,
+        takeawayEnabled: true,
+        deliveryEnabled: true,
       },
     });
     if (!restaurant) {

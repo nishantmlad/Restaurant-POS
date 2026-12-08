@@ -43,6 +43,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { hasPermission, useCurrentUser } from "@/hooks/use-auth";
 import { useBranch } from "@/hooks/use-branch";
+import { getEnabledOrderTypes, usePosPaymentInfo } from "@/hooks/use-settings";
 import {
   useAcceptOrder,
   useManagedOrders,
@@ -103,12 +104,29 @@ function getInitials(name: string) {
 
 export default function OrdersPage() {
   const { branchId } = useBranch();
+  const { data: posPayment } = usePosPaymentInfo();
+  const enabledOrderTypes = useMemo(
+    () => getEnabledOrderTypes(posPayment),
+    [posPayment],
+  );
+  const visibleFilters = useMemo(
+    () =>
+      FILTERS.filter(
+        (f) =>
+          !f.type ||
+          enabledOrderTypes.includes(
+            f.type as "DINE_IN" | "TAKEAWAY" | "DELIVERY",
+          ),
+      ),
+    [enabledOrderTypes],
+  );
   const [tab, setTab] = useState<OrderTab>("pending");
   const [filterKey, setFilterKey] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
-  const filter = FILTERS.find((f) => f.key === filterKey) ?? FILTERS[0];
+  const filter =
+    visibleFilters.find((f) => f.key === filterKey) ?? visibleFilters[0];
 
   // Queries for live counts and active tab
   const { data: pendingOrders, isLoading: loadingPending } = useManagedOrders(branchId, "pending");
@@ -482,7 +500,7 @@ export default function OrdersPage() {
         {/* Fulfillment Filter Chips */}
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-medium text-muted-foreground mr-1">Filter by:</span>
-          {FILTERS.map((f) => {
+          {visibleFilters.map((f) => {
             const active = filterKey === f.key;
             const Icon = f.icon;
             return (

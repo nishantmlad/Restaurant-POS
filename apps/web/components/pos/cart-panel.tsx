@@ -53,6 +53,7 @@ export function CartPanel({
   scheduledFor,
   onScheduledForChange,
   onOpenTablePicker,
+  enabledOrderTypes = ["DINE_IN", "TAKEAWAY", "DELIVERY"],
 }: {
   lines: CartLine[];
   orderType: PosOrderType;
@@ -80,6 +81,7 @@ export function CartPanel({
   scheduledFor: string;
   onScheduledForChange: (v: string) => void;
   onOpenTablePicker?: () => void;
+  enabledOrderTypes?: PosOrderType[];
 }) {
   const subtotal = subtotalOf(lines.map((l) => l.unitPrice * l.quantity));
   const existingTotal = existingOrder ? Number(existingOrder.totalAmount || 0) : 0;
@@ -92,23 +94,40 @@ export function CartPanel({
       delivery.pincode.trim().length >= 3 &&
       delivery.phone.trim().length >= 6);
   const canSubmit =
-    lines.length > 0 && (orderType !== "DINE_IN" || !!tableId) && deliveryReady && !isSubmitting && !checkingTable;
+    enabledOrderTypes.length > 0 &&
+    lines.length > 0 &&
+    (orderType !== "DINE_IN" || !!tableId) &&
+    deliveryReady &&
+    !isSubmitting &&
+    !checkingTable;
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col gap-3">
-      <Tabs value={orderType} onValueChange={(v) => onOrderTypeChange(v as PosOrderType)}>
-        <TabsList className="w-full">
-          <TabsTrigger value="DINE_IN" className="flex-1">
-            Dine-in
-          </TabsTrigger>
-          <TabsTrigger value="TAKEAWAY" className="flex-1">
-            Takeaway
-          </TabsTrigger>
-          <TabsTrigger value="DELIVERY" className="flex-1">
-            Delivery
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
+      {enabledOrderTypes.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
+          No order types are enabled in Settings → General → Order types.
+        </p>
+      ) : (
+        <Tabs value={orderType} onValueChange={(v) => onOrderTypeChange(v as PosOrderType)}>
+          <TabsList className="w-full">
+            {enabledOrderTypes.includes("DINE_IN") && (
+              <TabsTrigger value="DINE_IN" className="flex-1">
+                Dine-in
+              </TabsTrigger>
+            )}
+            {enabledOrderTypes.includes("TAKEAWAY") && (
+              <TabsTrigger value="TAKEAWAY" className="flex-1">
+                Takeaway
+              </TabsTrigger>
+            )}
+            {enabledOrderTypes.includes("DELIVERY") && (
+              <TabsTrigger value="DELIVERY" className="flex-1">
+                Delivery
+              </TabsTrigger>
+            )}
+          </TabsList>
+        </Tabs>
+      )}
 
       {orderType === "DINE_IN" && (
         <div className="flex items-center gap-1.5">
