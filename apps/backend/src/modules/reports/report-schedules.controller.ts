@@ -17,7 +17,7 @@ import { Auth } from '../../common/decorators/auth.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { BranchAccessService } from '../../common/services/branch-access.service';
-import { EmailService } from '../email/email.service';
+import { MessagingService } from '../messaging/messaging.service';
 import { assertCanViewReport } from './reports.service';
 import { ReportSchedulesService } from './report-schedules.service';
 
@@ -34,7 +34,7 @@ const activeSchema = z.object({ isActive: z.boolean() });
 export class ReportSchedulesController {
   constructor(
     private readonly schedules: ReportSchedulesService,
-    private readonly email: EmailService,
+    private readonly messaging: MessagingService,
     private readonly branchAccess: BranchAccessService,
   ) {}
 
@@ -45,8 +45,9 @@ export class ReportSchedulesController {
     @Query('branchId') branchId: string,
   ) {
     await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    const status = await this.messaging.getStatus(branchId);
     return {
-      emailConfigured: this.email.isConfigured(),
+      emailConfigured: status.emailEnabled,
       schedules: await this.schedules.list(branchId),
     };
   }

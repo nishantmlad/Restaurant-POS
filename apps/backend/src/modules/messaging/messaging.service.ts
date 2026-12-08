@@ -22,7 +22,6 @@ import {
 } from 'nodemailer';
 import { AuditService } from '../../audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
-import { EmailService } from '../email/email.service';
 
 export interface StoredMessagingConfig {
   whatsapp: {
@@ -114,7 +113,6 @@ export class MessagingService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
-    private readonly envEmail: EmailService,
   ) {}
 
   async onModuleInit() {
@@ -209,7 +207,7 @@ export class MessagingService implements OnModuleInit {
     return {
       whatsappEnabled: config.whatsapp.enabled,
       smsEnabled: config.sms.enabled,
-      emailEnabled: config.email.enabled || (!config.configured && this.envEmail.isConfigured()),
+      emailEnabled: config.email.enabled,
     };
   }
 
@@ -581,10 +579,6 @@ export class MessagingService implements OnModuleInit {
     const email = config.email;
 
     if (!email.enabled) {
-      if (!config.configured && this.envEmail.isConfigured()) {
-        await this.envEmail.send(payload);
-        return null;
-      }
       throw new BadRequestException(
         'Email integration is turned off in Settings > Messaging',
       );
@@ -670,7 +664,12 @@ export class MessagingService implements OnModuleInit {
 
   async sendEmailBatch(
     branchId: string,
-    mails: { to: string; subject: string; text: string }[],
+    mails: {
+      to: string;
+      subject: string;
+      text: string;
+      attachments?: { filename: string; content: Buffer; contentType?: string }[];
+    }[],
   ): Promise<{ sent: number; failed: number }> {
     let sent = 0;
     let failed = 0;

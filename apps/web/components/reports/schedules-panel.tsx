@@ -81,7 +81,15 @@ export function SchedulesPanel({
         <h3 className="font-medium text-foreground">Email this report on a schedule</h3>
         <p className="text-xs text-muted-foreground">
           Sent through your own SMTP server at 06:00 branch time.
-          {data && !data.emailConfigured && " Email is not set up on this server yet (SMTP_URL and SMTP_FROM)."}
+          {data && !data.emailConfigured && (
+            <>
+              {" "}Email is not enabled yet — configure it in{" "}
+              <a href="/settings/messaging" className="font-medium text-primary underline">
+                Settings → Messaging
+              </a>
+              .
+            </>
+          )}
         </p>
       </div>
       <div className="flex flex-wrap items-end gap-3">

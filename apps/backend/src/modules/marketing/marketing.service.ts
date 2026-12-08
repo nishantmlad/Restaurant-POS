@@ -13,7 +13,6 @@ import type {
 import { BranchTimeService } from '../../common/services/branch-time.service';
 import { localMinuteAndDay } from '../../common/time';
 import { PrismaService } from '../../prisma/prisma.service';
-import { EmailService } from '../email/email.service';
 import { MessagingService } from '../messaging/messaging.service';
 import { WebhooksService } from '../webhooks/webhooks.service';
 import {
@@ -39,7 +38,6 @@ export class MarketingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly time: BranchTimeService,
-    private readonly email: EmailService,
     private readonly messaging: MessagingService,
     private readonly webhooks: WebhooksService,
   ) {}

@@ -15,12 +15,8 @@ describe('MessagingService', () => {
       }),
     } as any;
     const audit = { record: jest.fn().mockResolvedValue(undefined) } as any;
-    const envEmail = {
-      isConfigured: jest.fn().mockReturnValue(false),
-      send: jest.fn(),
-    } as any;
     return {
-      service: new MessagingService(prisma, audit, envEmail),
+      service: new MessagingService(prisma, audit),
       prisma,
       audit,
     };

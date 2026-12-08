@@ -509,7 +509,11 @@ function Campaigns({ branchId }: { branchId: string | null }) {
         )}
       </Card>
       <p className="text-xs text-muted-foreground">
-        Email is sent through your SMTP server (set <code>SMTP_URL</code> and <code>SMTP_FROM</code> on the server).
+        Email, WhatsApp, and SMS campaigns use your configuration in{" "}
+        <a href="/settings/messaging" className="font-medium text-primary underline">
+          Settings → Messaging
+        </a>
+        .
         SMS and WhatsApp are handed to a webhook subscribed to <code>campaign.message</code> (Settings &gt; Webhooks) for
         your messaging service to deliver. Customers marked &ldquo;do not send marketing&rdquo; are always excluded.
       </p>

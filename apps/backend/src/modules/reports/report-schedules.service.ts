@@ -11,7 +11,7 @@ import type { ReportFrequency, ReportSchedule } from '@prisma/client';
 import { BranchTimeService } from '../../common/services/branch-time.service';
 import { uploadsDir } from '../../common/upload/image-upload.config';
 import { PrismaService } from '../../prisma/prisma.service';
-import { EmailService } from '../email/email.service';
+import { MessagingService } from '../messaging/messaging.service';
 import {
   EXPORT_TYPES,
   isExportFormat,
@@ -66,7 +66,7 @@ export class ReportSchedulesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly reports: ReportsService,
-    private readonly email: EmailService,
+    private readonly messaging: MessagingService,
     private readonly time: BranchTimeService,
   ) {}
 
@@ -124,9 +124,10 @@ export class ReportSchedulesService {
 
   /** Send one schedule now (used by the cron tick and the "Send now" button). */
   async deliver(s: ReportSchedule, today: string) {
-    if (!this.email.isConfigured())
+    const msgStatus = await this.messaging.getStatus(s.branchId);
+    if (!msgStatus.emailEnabled)
       throw new BadRequestException(
-        'Email is not set up: set SMTP_URL and SMTP_FROM on the server',
+        'Email integration is not enabled (Settings > Messaging)',
       );
     const { from, to } = periodFor(s.frequency, today);
     const [result, branch] = await Promise.all([
@@ -161,7 +162,8 @@ export class ReportSchedulesService {
     const body = await renderReport(result, format, `${from} to ${to}`, branding);
     const t = EXPORT_TYPES[format];
     const subject = `${result.title} · ${from === to ? from : `${from} to ${to}`}`;
-    const out = await this.email.sendEach(
+    const out = await this.messaging.sendEmailBatch(
+      s.branchId,
       s.recipients.map((to_) => ({
         to: to_,
         subject,
@@ -211,11 +213,12 @@ export class ReportSchedulesService {
   @Cron(CronExpression.EVERY_10_MINUTES)
   async tick() {
     try {
-      if (!this.email.isConfigured()) return;
       const schedules = await this.prisma.reportSchedule.findMany({
         where: { isActive: true },
       });
       for (const s of schedules) {
+        const msgStatus = await this.messaging.getStatus(s.branchId).catch(() => null);
+        if (!msgStatus?.emailEnabled) continue;
         const tz = await this.time.tzForBranch(s.branchId);
         const now = this.localToday(tz);
         const lastLocal = s.lastSentAt
