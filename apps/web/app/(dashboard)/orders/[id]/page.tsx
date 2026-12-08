@@ -8,6 +8,7 @@ import {
   ChefHat,
   Clock,
   CreditCard,
+  Download,
   ExternalLink,
   History,
   MapPin,
@@ -16,13 +17,16 @@ import {
   Receipt,
   RefreshCw,
   User,
+  XCircle,
 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { CancelOrderDialog, useCanCancelOrders } from "@/components/orders/cancel-order-dialog";
 import { ChannelBadge, TypeBadge } from "@/components/orders/channel-badges";
 import { DeliveryTracker } from "@/components/orders/delivery-tracker";
+import { RefundDialog } from "@/components/orders/refund-dialog";
 import { SettleOrderDialog } from "@/components/orders/settle-order-dialog";
 import { OrderShareActions } from "@/components/pos/order-share-actions";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +34,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { QueryError } from "@/components/ui/query-error";
 import { Skeleton } from "@/components/ui/skeleton";
+import { hasPermission, useCurrentUser } from "@/hooks/use-auth";
 import { useBranch } from "@/hooks/use-branch";
 import { useOrder } from "@/hooks/use-orders";
 import { usePrintOrderUsb } from "@/hooks/use-print";
@@ -51,8 +56,13 @@ export default function OrderViewPage() {
   const orderId = params?.id ?? null;
   const { branchId } = useBranch();
   const { data: order, isLoading, isError, error, refetch, isFetching } = useOrder(branchId, orderId);
+  const { data: me } = useCurrentUser();
+  const canCancel = useCanCancelOrders();
+  const canRefund = hasPermission(me?.user, "refunds.process");
   const printUsb = usePrintOrderUsb(branchId);
   const [settleOpen, setSettleOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   if (isLoading) {
     return (
@@ -79,8 +89,39 @@ export default function OrderViewPage() {
   }
 
   const paidSum = order.payments.reduce((s, p) => s + Number(p.amount), 0);
+  const refundedSum = (order.refunds ?? []).reduce((s, r) => s + Number(r.amount), 0);
+  const refundableRemaining = Math.max(0, Math.round((paidSum - refundedSum) * 100) / 100);
   const totalAmount = Number(order.totalAmount || 0);
   const balanceDue = Math.max(0, Math.round((totalAmount - paidSum) * 100) / 100);
+
+  const downloadInvoicePdf = async () => {
+    if (!branchId) return;
+    setDownloadingPdf(true);
+    try {
+      const res = await fetch(
+        `/api/v1/orders/${order.id}/invoice.pdf?branchId=${encodeURIComponent(branchId)}`,
+        { credentials: "include" },
+      );
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        throw new Error(err?.message || "Failed to generate PDF");
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `invoice-${order.orderNumber}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`Downloaded invoice-${order.orderNumber}.pdf`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not download Tax Invoice PDF");
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
   const tokenLabel = formatTokenLabel(order.dailyToken, order.orderNumber);
   const customerName = order.customer?.name || order.guestName || "Walk-in guest";
   const phone = order.deliveryPhone || order.customer?.phone || null;
@@ -187,6 +228,37 @@ export default function OrderViewPage() {
             <Printer className="mr-1.5 h-3.5 w-3.5" />
             {printUsb.isPending ? "Printing…" : "Print (Thermal)"}
           </Button>
+          {branchId && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={downloadingPdf}
+              onClick={() => void downloadInvoicePdf()}
+            >
+              <Download className="mr-1.5 h-3.5 w-3.5" />
+              {downloadingPdf ? "Generating PDF…" : "Tax Invoice PDF"}
+            </Button>
+          )}
+          {order.status === "PAID" && canRefund && refundableRemaining > 0 && (
+            <RefundDialog
+              branchId={branchId}
+              orderId={order.id}
+              orderNumber={order.orderNumber}
+              maxAmount={refundableRemaining}
+              triggerLabel="Process Refund"
+            />
+          )}
+          {(order.status === "OPEN" || order.status === "BILLED") && canCancel && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-destructive/40 text-destructive hover:bg-destructive/10"
+              onClick={() => setCancelOpen(true)}
+            >
+              <XCircle className="mr-1.5 h-3.5 w-3.5" />
+              Cancel Order
+            </Button>
+          )}
           {order.status === "OPEN" && balanceDue > 0 && (
             <Button size="sm" onClick={() => setSettleOpen(true)}>
               <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
@@ -536,6 +608,14 @@ export default function OrderViewPage() {
         branchId={branchId}
         order={order}
         onSettled={() => void refetch()}
+      />
+      <CancelOrderDialog
+        branchId={branchId}
+        orderId={order.id}
+        orderNumber={order.orderNumber}
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+        onCancelled={() => void refetch()}
       />
     </div>
   );

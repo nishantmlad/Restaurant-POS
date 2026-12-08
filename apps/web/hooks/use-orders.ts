@@ -258,6 +258,13 @@ export interface ManagedOrder {
   table: { id: string; name: string | null; number: number } | null;
   customer: Customer | null;
   items: { id: string; nameSnapshot: string; quantity: number }[];
+  refunds?: {
+    id: string;
+    amount: string;
+    reason?: string | null;
+    method: string;
+    createdAt: string;
+  }[];
   kots?: {
     id: string;
     status: KotStatusDto;

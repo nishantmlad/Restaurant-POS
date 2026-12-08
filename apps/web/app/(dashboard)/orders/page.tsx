@@ -70,6 +70,8 @@ const FILTERS: {
   icon?: typeof Utensils;
   channel?: OrderChannel;
   type?: string;
+  isRefunded?: boolean;
+  isCancelled?: boolean;
 }[] = [
   { key: "all", label: "All Orders" },
   { key: "online", label: "Online Orders", channel: "ONLINE" },
@@ -77,6 +79,8 @@ const FILTERS: {
   { key: "dinein", label: "Dine-in", type: "DINE_IN", icon: Utensils },
   { key: "takeaway", label: "Takeaway", type: "TAKEAWAY", icon: ShoppingBag },
   { key: "delivery", label: "Delivery", type: "DELIVERY", icon: Package },
+  { key: "refunded", label: "Refunded", icon: DollarSign, isRefunded: true },
+  { key: "cancelled", label: "Cancelled", icon: XCircle, isCancelled: true },
 ];
 
 function timeAgo(iso: string) {
@@ -131,15 +135,27 @@ export default function OrdersPage() {
       .reduce((acc, o) => acc + Number(o.totalAmount || 0), 0);
   }, [historyOrders]);
 
-  // Client-side search filtering
-  const filteredOrders = useMemo(() => {
+  // Client-side channel/type + refund/cancel filtering applied to currentOrders
+  const baseOrders = useMemo(() => {
     if (!currentOrders) return [];
-    if (!searchQuery.trim()) return currentOrders;
+    const f = filter;
+    return currentOrders.filter((o) => {
+      if (f.isRefunded) return Boolean(o.refunds && o.refunds.length > 0);
+      if (f.isCancelled)
+        return o.status === "CANCELLED" || o.acceptance === "REJECTED";
+      return true;
+    });
+  }, [currentOrders, filter]);
+
+  // Client-side search filtering on top of baseOrders
+  const filteredOrders = useMemo(() => {
+    if (!baseOrders.length) return [];
+    if (!searchQuery.trim()) return baseOrders;
     const rawQ = searchQuery.toLowerCase().trim();
     const cleanQ = rawQ.replace(/^[#\s]+/, "").trim();
     const tokenQueryNumber = rawQ.replace(/^token\s*#?/i, "").replace(/^#/, "").trim();
 
-    return currentOrders.filter((o) => {
+    return baseOrders.filter((o) => {
       const name = (o.guestName ?? o.customer?.name ?? "").toLowerCase();
       const num = o.orderNumber.toLowerCase();
       const numWithHash = `#${num}`;
@@ -182,7 +198,7 @@ export default function OrdersPage() {
 
       return matchToken || matchNum || matchName || matchTable || matchItems;
     });
-  }, [currentOrders, searchQuery]);
+  }, [baseOrders, searchQuery]);
 
   // Admin-only multi-select delete of finished transactions (History tab).
   const { data: me } = useCurrentUser();
@@ -644,6 +660,15 @@ function getKitchenStatusBadge(order: ManagedOrder) {
   const isRejected = order.acceptance === "REJECTED";
   const isPaid = order.status === "PAID";
   const isCancelled = !isRejected && order.status === "CANCELLED";
+  const isRefunded = order.refunds && order.refunds.length > 0;
+
+  if (isRefunded) {
+    return (
+      <Badge className="bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/30 font-semibold text-[11px] px-2 py-0.5">
+        <DollarSign className="h-3 w-3 mr-1" /> Refunded
+      </Badge>
+    );
+  }
 
   if (isPending) {
     return (

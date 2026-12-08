@@ -68,6 +68,7 @@ import {
 } from './printer-transport';
 import { OrdersService } from './orders.service';
 import { buildKotHtml } from './kot.html';
+import { buildInvoicePdf } from './invoice.pdf';
 import { buildReceiptHtml } from './receipt.html';
 import { VerifactuService } from '../verifactu/verifactu.service';
 import { MessagingService } from '../messaging/messaging.service';
@@ -484,6 +485,47 @@ export class OrdersController {
       },
     });
     res.type('html').send(html);
+  }
+
+  @Auth('bills.print')
+  @Get(':id/invoice.pdf')
+  async invoicePdf(
+    @CurrentUser() user: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('id') id: string,
+    @Query() query: Record<string, string>,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    await this.branchAccess.assertAccess(user.restaurantId, branchId);
+    const adj = billPreviewSchema.parse(query);
+    assertMayAdjust(user, adj);
+    const { order, overrides } = await this.ordersService.getBillForPrint(
+      branchId,
+      id,
+      adj,
+    );
+    const pdf = await buildInvoicePdf({
+      restaurantName: order.branch.restaurant.name,
+      currency: order.branch.restaurant.currency,
+      branch: {
+        name: order.branch.name,
+        address: order.branch.address,
+        phone: order.branch.phone,
+        gstNumber: order.branch.gstNumber,
+        taxRegime: order.branch.taxRegime,
+        taxMode: order.branch.taxMode,
+        taxLabel: order.branch.taxLabel,
+        taxId: order.branch.taxId,
+      },
+      order: toEscposOrder(order, overrides, req.headers),
+    });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="invoice-${order.orderNumber}.pdf"`,
+    );
+    res.send(pdf);
   }
 
   @Auth('orders.create')

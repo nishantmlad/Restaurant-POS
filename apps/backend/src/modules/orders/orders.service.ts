@@ -741,6 +741,7 @@ export class OrdersService {
         table: true,
         customer: true,
         items: true,
+        refunds: true,
         kots: {
           select: {
             id: true,
