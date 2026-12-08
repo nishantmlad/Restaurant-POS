@@ -88,9 +88,9 @@ export class PublicKioskService {
         dineIn: branch.kioskDineInEnabled,
         takeaway: branch.kioskTakeawayEnabled,
       },
-      upiVpa: branch.restaurant.upiVpa ?? null,
-      upiPayeeName: branch.restaurant.upiPayeeName ?? branch.restaurant.name,
-      upiEnabled: branch.restaurant.upiPaymentEnabled,
+      upiVpa: branch.upiVpa ?? null,
+      upiPayeeName: branch.upiPayeeName ?? branch.restaurant.name,
+      upiEnabled: branch.upiPaymentEnabled,
       paymentGateway,
       // Empty categories are not worth a button on a touchscreen.
       categories: categories.filter((c) => c.items.length > 0),

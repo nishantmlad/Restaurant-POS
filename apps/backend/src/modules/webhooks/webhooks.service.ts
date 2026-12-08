@@ -63,10 +63,15 @@ export class WebhooksService {
         select: { restaurantId: true },
       });
       if (!branch) return;
-      await this.emit(branch.restaurantId, event, {
+      await this.emit(
+        branch.restaurantId,
+        event,
+        {
+          branchId,
+          ...(data as object),
+        },
         branchId,
-        ...(data as object),
-      });
+      );
     } catch (err) {
       this.logger.warn(`emit ${event} failed: ${String(err)}`);
     }
@@ -84,14 +89,27 @@ export class WebhooksService {
         restaurantId: branch.restaurantId,
         isActive: true,
         events: { has: event },
+        OR: [{ branchId: null }, { branchId }],
       },
     });
     return n > 0;
   }
 
-  async emit(restaurantId: string, event: WebhookEvent, data: object) {
+  async emit(
+    restaurantId: string,
+    event: WebhookEvent,
+    data: object,
+    branchId?: string,
+  ) {
     const endpoints = await this.prisma.webhookEndpoint.findMany({
-      where: { restaurantId, isActive: true, events: { has: event } },
+      where: {
+        restaurantId,
+        isActive: true,
+        events: { has: event },
+        ...(branchId
+          ? { OR: [{ branchId: null }, { branchId }] }
+          : { branchId: null }),
+      },
       select: { id: true },
     });
     if (endpoints.length === 0) return;
@@ -116,6 +134,8 @@ export class WebhooksService {
         events: true,
         description: true,
         isActive: true,
+        branchId: true,
+        branch: { select: { id: true, name: true } },
         createdAt: true,
       },
       orderBy: { createdAt: 'desc' },
@@ -124,14 +144,31 @@ export class WebhooksService {
 
   async create(
     restaurantId: string,
-    dto: { url: string; events: string[]; description?: string },
+    dto: {
+      url: string;
+      events: string[];
+      description?: string;
+      branchId?: string | null;
+    },
   ) {
     const events = this.validateEvents(dto.events);
     await this.assertUrl(dto.url);
+    let branchId: string | null = null;
+    if (dto.branchId) {
+      const branch = await this.prisma.branch.findFirst({
+        where: { id: dto.branchId, restaurantId },
+        select: { id: true },
+      });
+      if (!branch) {
+        throw new BadRequestException('Selected branch does not belong to this restaurant');
+      }
+      branchId = branch.id;
+    }
     const secret = `whsec_${randomBytes(24).toString('base64url')}`;
     const row = await this.prisma.webhookEndpoint.create({
       data: {
         restaurantId,
+        branchId,
         url: dto.url,
         events,
         description: dto.description,
@@ -143,6 +180,8 @@ export class WebhooksService {
         events: true,
         description: true,
         isActive: true,
+        branchId: true,
+        branch: { select: { id: true, name: true } },
       },
     });
     // The signing secret is returned here and never again.

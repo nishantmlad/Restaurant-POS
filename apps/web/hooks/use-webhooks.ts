@@ -9,6 +9,8 @@ export interface WebhookRow {
   events: string[];
   description: string | null;
   isActive: boolean;
+  branchId?: string | null;
+  branch?: { id: string; name: string } | null;
 }
 export interface DeliveryRow {
   id: string;
@@ -40,7 +42,7 @@ export function useWebhookActions() {
   const done = () => qc.invalidateQueries({ queryKey: ["webhooks"] });
   return {
     create: useMutation({
-      mutationFn: (dto: { url: string; events: string[]; description?: string }) =>
+      mutationFn: (dto: { url: string; events: string[]; description?: string; branchId?: string | null }) =>
         api.post<WebhookRow & { secret: string }>("/webhooks", dto),
       onSuccess: done,
     }),

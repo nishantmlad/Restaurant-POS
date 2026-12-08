@@ -225,7 +225,7 @@ export function CheckoutPanel({
 
   const { data: settings } = useSettings(branchId);
   const { data: posPayment } = usePosPaymentInfo();
-  const paymentInfo = posPayment ?? settings?.restaurant;
+  const paymentInfo = posPayment ?? settings?.branch;
   const enabledMethods = useMemo(
     () => getEnabledPaymentMethods(paymentInfo),
     [paymentInfo],
@@ -336,11 +336,11 @@ export function CheckoutPanel({
       ? plan.applied
       : remainingDue;
   const upiVpa =
-    posPayment?.upiVpa ?? settings?.restaurant.upiVpa;
+    posPayment?.upiVpa ?? settings?.branch.upiVpa;
   const upiName =
     posPayment?.upiPayeeName ||
     posPayment?.name ||
-    settings?.restaurant.upiPayeeName ||
+    settings?.branch.upiPayeeName ||
     settings?.restaurant.name;
   const upiEnabledForQr = splitPayMode ? splitPlan.upiRowAmount > 0 : method === "UPI";
   const upiUri =

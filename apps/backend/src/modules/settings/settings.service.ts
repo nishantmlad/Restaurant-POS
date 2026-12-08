@@ -43,11 +43,14 @@ export class SettingsService {
     return { restaurant, branch: this.withVirtualPrinterFields(branch) };
   }
 
-  async getPosPaymentInfo(restaurantId: string) {
-    const restaurant = await this.prisma.restaurant.findUnique({
-      where: { id: restaurantId },
+  async getPosPaymentInfo(restaurantId: string, branchId?: string) {
+    const branch = await this.prisma.branch.findFirst({
+      where: {
+        restaurantId,
+        ...(branchId ? { id: branchId } : { isActive: true }),
+      },
+      orderBy: { createdAt: 'asc' },
       select: {
-        name: true,
         upiVpa: true,
         upiPayeeName: true,
         cashPaymentEnabled: true,
@@ -58,12 +61,17 @@ export class SettingsService {
         dineInEnabled: true,
         takeawayEnabled: true,
         deliveryEnabled: true,
+        restaurant: { select: { name: true } },
       },
     });
-    if (!restaurant) {
-      throw new NotFoundException('Restaurant not found');
+    if (!branch) {
+      throw new NotFoundException('Branch not found');
     }
-    return restaurant;
+    const { restaurant, ...rest } = branch;
+    return {
+      name: restaurant.name,
+      ...rest,
+    };
   }
 
   async updateRestaurant(

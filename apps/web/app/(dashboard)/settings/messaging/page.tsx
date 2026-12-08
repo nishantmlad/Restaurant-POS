@@ -23,7 +23,8 @@ import {
 import { ApiError } from "@/lib/api";
 
 export default function MessagingSettingsPage() {
-  const { branchId } = useBranch();
+  const { branchId, branches } = useBranch();
+  const currentBranchName = branches.find((b) => b.id === branchId)?.name;
   const { data: config, isLoading } = useMessagingSettings(branchId);
   const { data: devLogs, refetch: refetchLogs, isFetching: logsFetching } = useMessagingDevLogs(branchId);
   const updateMutation = useUpdateMessagingSettings(branchId);
@@ -188,14 +189,21 @@ export default function MessagingSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-          Messaging &amp; Notifications
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Toggle WhatsApp, SMS, and Email integrations and configure your API credentials.
-          When enabled, staff can send order updates, delivery links, and campaigns directly from the system.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            Messaging &amp; Notifications
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Toggle WhatsApp, SMS, and Email integrations and configure your API credentials.
+            When enabled, staff can send order updates, delivery links, and campaigns directly from the system.
+          </p>
+        </div>
+        {currentBranchName && (
+          <span className="rounded-full border border-border px-2.5 py-0.5 text-xs font-medium text-foreground">
+            Branch: {currentBranchName}
+          </span>
+        )}
       </div>
 
       <SettingsTabs />

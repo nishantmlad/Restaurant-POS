@@ -54,8 +54,14 @@ export class SettingsController {
 
   @Auth('orders.create')
   @Get('pos-payment-info')
-  async getPosPaymentInfo(@CurrentUser() user: SessionUser) {
-    return this.settingsService.getPosPaymentInfo(user.restaurantId);
+  async getPosPaymentInfo(
+    @CurrentUser() user: SessionUser,
+    @Query('branchId') branchId?: string,
+  ) {
+    if (branchId) {
+      await this.branchAccess.assertAccess(user.restaurantId, branchId);
+    }
+    return this.settingsService.getPosPaymentInfo(user.restaurantId, branchId);
   }
 
   @Auth('settings.manage')

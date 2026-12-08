@@ -51,6 +51,7 @@ export function AddBranchDialog({ open, onOpenChange }: AddBranchDialogProps) {
       setSubmitting(true);
       const newBranch = await api.post<{ id: string; name: string }>("/branches", values);
       await queryClient.invalidateQueries({ queryKey: ["branches"] });
+      await queryClient.invalidateQueries({ queryKey: ["branches", "manage"] });
       setBranchId(newBranch.id);
       toast.success(`Branch "${newBranch.name}" created successfully!`);
       reset();

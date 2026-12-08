@@ -21,6 +21,7 @@ const createSchema = z.object({
   url: z.string().trim().url().max(500),
   events: z.array(z.string()).min(1),
   description: z.string().trim().max(120).optional(),
+  branchId: z.string().trim().min(1).optional().nullable(),
 });
 
 @ApiTags('webhooks')

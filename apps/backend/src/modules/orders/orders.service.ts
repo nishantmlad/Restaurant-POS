@@ -1669,7 +1669,7 @@ export class OrdersService {
       include: { restaurant: true },
     });
     this.assertPaymentMethodsEnabled(
-      branch.restaurant,
+      branch,
       dto.payments.map((p) => p.method),
     );
     const loyaltyEarnPerCurrency = branch.restaurant.loyaltyEarnPerCurrency;
@@ -2841,20 +2841,16 @@ export class OrdersService {
     const branch = await this.prisma.branch.findUnique({
       where: { id: branchId },
       select: {
-        restaurant: {
-          select: {
-            dineInEnabled: true,
-            takeawayEnabled: true,
-            deliveryEnabled: true,
-          },
-        },
+        dineInEnabled: true,
+        takeawayEnabled: true,
+        deliveryEnabled: true,
       },
     });
     if (!branch) return;
     const typeFlagMap: Record<string, { enabled: boolean; label: string }> = {
-      DINE_IN: { enabled: branch.restaurant.dineInEnabled, label: 'Dine-in' },
-      TAKEAWAY: { enabled: branch.restaurant.takeawayEnabled, label: 'Takeaway' },
-      DELIVERY: { enabled: branch.restaurant.deliveryEnabled, label: 'Delivery' },
+      DINE_IN: { enabled: branch.dineInEnabled, label: 'Dine-in' },
+      TAKEAWAY: { enabled: branch.takeawayEnabled, label: 'Takeaway' },
+      DELIVERY: { enabled: branch.deliveryEnabled, label: 'Delivery' },
     };
     const entry = typeFlagMap[type];
     if (entry && !entry.enabled) {
@@ -2912,9 +2908,9 @@ export class OrdersService {
 
     const branch = await this.prisma.branch.findUnique({
       where: { id: branchId },
-      select: { restaurant: { select: { codPaymentEnabled: true } } },
+      select: { codPaymentEnabled: true },
     });
-    if (branch && !branch.restaurant.codPaymentEnabled) {
+    if (branch && !branch.codPaymentEnabled) {
       throw new BadRequestException(
         'Cash on Delivery (COD) is disabled in Settings -> Payment Method',
       );

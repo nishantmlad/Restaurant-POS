@@ -12,8 +12,10 @@ import type {
   TaxMode,
   TaxRegime,
   TestMessagingDto,
+  UpdateBranchDto,
 } from "@nodedr-restaurant/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useOptionalBranch } from "@/hooks/use-branch";
 import { api } from "@/lib/api";
 
 export interface RestaurantSettings {
@@ -23,16 +25,6 @@ export interface RestaurantSettings {
   logoUrl: string | null;
   currency: string;
   timezone: string;
-  upiVpa: string | null;
-  upiPayeeName: string | null;
-  cashPaymentEnabled: boolean;
-  upiPaymentEnabled: boolean;
-  cardPaymentEnabled: boolean;
-  otherPaymentEnabled: boolean;
-  codPaymentEnabled: boolean;
-  dineInEnabled: boolean;
-  takeawayEnabled: boolean;
-  deliveryEnabled: boolean;
   loyaltyPointValue: string;
   loyaltyEarnPerCurrency: number;
 }
@@ -62,6 +54,16 @@ export interface BranchSettings {
   printerComPort?: string | null;
   printerName?: string | null;
   printTemplate?: PrintTemplateDto | null;
+  upiVpa: string | null;
+  upiPayeeName: string | null;
+  cashPaymentEnabled: boolean;
+  upiPaymentEnabled: boolean;
+  cardPaymentEnabled: boolean;
+  otherPaymentEnabled: boolean;
+  codPaymentEnabled: boolean;
+  dineInEnabled: boolean;
+  takeawayEnabled: boolean;
+  deliveryEnabled: boolean;
 }
 
 export function useSettings(branchId: string | null) {
@@ -89,10 +91,18 @@ export interface PosPaymentInfo {
   deliveryEnabled: boolean;
 }
 
-export function usePosPaymentInfo() {
+export function usePosPaymentInfo(explicitBranchId?: string | null) {
+  const branchCtx = useOptionalBranch();
+  const branchId =
+    explicitBranchId !== undefined ? explicitBranchId : branchCtx?.branchId ?? null;
   return useQuery({
-    queryKey: ["settings", "pos-payment-info"],
-    queryFn: () => api.get<PosPaymentInfo>("/settings/pos-payment-info"),
+    queryKey: ["settings", "pos-payment-info", branchId],
+    queryFn: () =>
+      api.get<PosPaymentInfo>(
+        branchId
+          ? `/settings/pos-payment-info?branchId=${branchId}`
+          : "/settings/pos-payment-info",
+      ),
   });
 }
 
@@ -139,7 +149,12 @@ export function useUpdateBranchSettings(branchId: string | null) {
   return useMutation({
     mutationFn: (dto: BranchSettingsDto) =>
       api.patch(`/settings/branch?branchId=${branchId}`, dto),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["settings", branchId] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["settings", branchId] });
+      queryClient.invalidateQueries({ queryKey: ["settings", "pos-payment-info"] });
+      queryClient.invalidateQueries({ queryKey: ["branches"] });
+      queryClient.invalidateQueries({ queryKey: ["branches", "manage"] });
+    },
   });
 }
 
@@ -148,7 +163,12 @@ export function useSetKiosk(branchId: string | null) {
   return useMutation({
     mutationFn: (action: "enable" | "rotate" | "disable") =>
       api.post<{ kioskToken: string | null }>(`/settings/kiosk/${action}?branchId=${branchId}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["settings", branchId] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["settings", branchId] });
+      queryClient.invalidateQueries({ queryKey: ["settings", "pos-payment-info"] });
+      queryClient.invalidateQueries({ queryKey: ["branches"] });
+      queryClient.invalidateQueries({ queryKey: ["branches", "manage"] });
+    },
   });
 }
 
@@ -205,6 +225,37 @@ export function useTestMessaging(branchId: string | null) {
       ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["settings", "messaging-dev-logs", branchId] });
+    },
+  });
+}
+
+export interface ManagedBranch {
+  id: string;
+  name: string;
+  address: string | null;
+  phone: string | null;
+  gstNumber: string | null;
+  isActive: boolean;
+  country: string;
+  createdAt: string;
+}
+
+export function useManagedBranches() {
+  return useQuery({
+    queryKey: ["branches", "manage"],
+    queryFn: () => api.get<ManagedBranch[]>("/branches/manage"),
+  });
+}
+
+export function useUpdateManagedBranch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, dto }: { id: string; dto: UpdateBranchDto }) =>
+      api.patch<ManagedBranch>(`/branches/${id}`, dto),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["branches"] });
+      queryClient.invalidateQueries({ queryKey: ["branches", "manage"] });
+      queryClient.invalidateQueries({ queryKey: ["settings", variables.id] });
     },
   });
 }

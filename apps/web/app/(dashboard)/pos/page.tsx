@@ -48,8 +48,8 @@ function PosPageInner() {
   const { data: settings } = useSettings(branchId);
   const { data: posPayment } = usePosPaymentInfo();
   const enabledOrderTypes = useMemo(
-    () => getEnabledOrderTypes(posPayment ?? settings?.restaurant),
-    [posPayment, settings?.restaurant],
+    () => getEnabledOrderTypes(posPayment ?? settings?.branch),
+    [posPayment, settings?.branch],
   );
   const { note, clear: clearNote, toast } = useNoteToast();
   const [isFullscreen, setIsFullscreen] = useState(false);

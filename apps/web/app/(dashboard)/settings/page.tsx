@@ -15,6 +15,7 @@ import { KioskCard } from "@/components/settings/kiosk-card";
 import { PrinterDiagnosticsCard } from "@/components/settings/printer-diagnostics-card";
 import { PrintTemplateCard } from "@/components/settings/print-template-card";
 import { SettingsTabs } from "@/components/settings/settings-tabs";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -22,6 +23,7 @@ import { Label } from "@/components/ui/label";
 import { Select2, type Select2Option } from "@/components/ui/select2";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import Link from "next/link";
 import { hasPermission, useCurrentUser } from "@/hooks/use-auth";
 import { useBranch } from "@/hooks/use-branch";
 import { useNotificationMute } from "@/hooks/use-notification-mute";
@@ -69,7 +71,7 @@ const TAX_MODE_OPTIONS: Select2Option[] = [
 ];
 
 export default function SettingsPage() {
-  const { branchId } = useBranch();
+  const { branchId, branches, setBranchId } = useBranch();
   const { data, isLoading } = useSettings(branchId);
   const { data: me } = useCurrentUser();
   const user = me?.user;
@@ -80,6 +82,11 @@ export default function SettingsPage() {
     user?.roleName === "ADMINISTRATOR" ||
     hasPermission(user, "settings.manage");
 
+  const branchOptions: Select2Option[] = branches.map((b) => ({
+    value: b.id,
+    label: b.name,
+  }));
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -88,13 +95,19 @@ export default function SettingsPage() {
           <p className="text-sm text-muted-foreground">Restaurant, branch, and staff configuration</p>
         </div>
         {canManageBranches && (
-          <>
-            <Button onClick={() => setAddDialogOpen(true)} className="gap-2 shrink-0 self-start sm:self-auto">
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <Link
+              href="/settings/branches"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground"
+            >
+              Manage branches
+            </Link>
+            <Button onClick={() => setAddDialogOpen(true)} className="gap-2 shrink-0">
               <Plus className="h-4 w-4" />
               <span>Add branch</span>
             </Button>
             <AddBranchDialog open={addDialogOpen} onOpenChange={setAddDialogOpen} />
-          </>
+          </div>
         )}
       </div>
 
@@ -106,37 +119,106 @@ export default function SettingsPage() {
           <Skeleton className="h-72 rounded-xl" />
         </div>
       ) : (
-        <GeneralSettingsForm
-          key={`${data.restaurant.id}-${data.branch.id}`}
-          restaurant={data.restaurant}
-          branch={data.branch}
-          branchId={branchId}
-        />
+        <>
+          {/* Section 1: Common (Restaurant-wide) */}
+          <section className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
+              <div>
+                <h2 className="text-base font-semibold text-foreground">Common Settings</h2>
+                <p className="text-xs text-muted-foreground">
+                  Shared across every branch of your restaurant.
+                </p>
+              </div>
+              <Badge variant="secondary" className="text-xs">
+                Applies to all branches
+              </Badge>
+            </div>
+
+            <RestaurantSettingsCard
+              key={data.restaurant.id}
+              restaurant={data.restaurant}
+              branchId={branchId}
+            />
+          </section>
+
+          {/* Section 2: Branch-wise */}
+          <section className="flex flex-col gap-4 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-2">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-semibold text-foreground">Branch-wise Settings</h2>
+                  <Badge variant="outline" className="text-xs">
+                    Branch: {data.branch.name}
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Applies only to the selected branch ({data.branch.name}).
+                </p>
+              </div>
+
+              {branches.length > 1 && (
+                <div className="w-56">
+                  <Select2
+                    value={branchId ?? ""}
+                    onChange={(v) => v && setBranchId(v)}
+                    options={branchOptions}
+                    placeholder="Switch branch"
+                    searchPlaceholder="Search branch…"
+                  />
+                </div>
+              )}
+            </div>
+
+            <BranchSettingsCard
+              key={data.branch.id}
+              branch={data.branch}
+              branchId={branchId}
+            />
+
+            <OrderTypesCard
+              key={`order-types-${data.branch.id}`}
+              branchId={branchId}
+              branch={data.branch}
+            />
+
+            <OnlineOrdersCard key={`online-${data.branch.id}`} branchId={branchId} branch={data.branch} />
+
+            <KioskCard key={`kiosk-${data.branch.id}`} branchId={branchId} branch={data.branch} />
+
+            <PrinterDiagnosticsCard />
+
+            <PrintTemplateCard />
+          </section>
+
+          {/* Section 3: Device Preferences */}
+          <section className="flex flex-col gap-4 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
+              <div>
+                <h2 className="text-base font-semibold text-foreground">This Device</h2>
+                <p className="text-xs text-muted-foreground">
+                  Saved locally in this browser.
+                </p>
+              </div>
+              <Badge variant="outline" className="text-xs">
+                Browser local
+              </Badge>
+            </div>
+            <NotificationSettingsCard />
+          </section>
+        </>
       )}
-
-      {data && <OnlineOrdersCard key={data.branch.id} branchId={branchId} branch={data.branch} />}
-
-      {data && <OrderTypesCard key={`order-types-${data.restaurant.id}`} branchId={branchId} restaurant={data.restaurant} />}
-
-      {data && <KioskCard key={`kiosk-${data.branch.id}`} branchId={branchId} branch={data.branch} />}
-
-      <NotificationSettingsCard />
-
-      <PrinterDiagnosticsCard />
-
-      <PrintTemplateCard />
     </div>
   );
 }
 
 function OrderTypesCard({
   branchId,
-  restaurant,
+  branch,
 }: {
   branchId: string | null;
-  restaurant: RestaurantSettings;
+  branch: BranchSettings;
 }) {
-  const update = useUpdateRestaurantSettings(branchId);
+  const update = useUpdateBranchSettings(branchId);
   const toggle = (
     field: "dineInEnabled" | "takeawayEnabled" | "deliveryEnabled",
     value: boolean,
@@ -161,21 +243,21 @@ function OrderTypesCard({
       field: "dineInEnabled",
       label: "Dine-in",
       description: "Show Dine-in option on POS and order screens",
-      checked: restaurant.dineInEnabled,
+      checked: branch.dineInEnabled,
     },
     {
       id: "order-type-takeaway",
       field: "takeawayEnabled",
       label: "Takeaway",
       description: "Show Takeaway option on POS and order screens",
-      checked: restaurant.takeawayEnabled,
+      checked: branch.takeawayEnabled,
     },
     {
       id: "order-type-delivery",
       field: "deliveryEnabled",
       label: "Delivery",
       description: "Show Delivery option on POS and order screens",
-      checked: restaurant.deliveryEnabled,
+      checked: branch.deliveryEnabled,
     },
   ];
 
@@ -298,13 +380,11 @@ function NotificationSettingsCard() {
   );
 }
 
-function GeneralSettingsForm({
+function RestaurantSettingsCard({
   restaurant,
-  branch,
   branchId,
 }: {
   restaurant: RestaurantSettings;
-  branch: BranchSettings;
   branchId: string | null;
 }) {
   const [name, setName] = useState(restaurant.name);
@@ -333,16 +413,6 @@ function GeneralSettingsForm({
     return TIMEZONE_OPTIONS;
   }, [timezone]);
 
-  const [branchName, setBranchName] = useState(branch.name);
-  const [address, setAddress] = useState(branch.address ?? "");
-  const [phone, setPhone] = useState(branch.phone ?? "");
-  const [gstNumber, setGstNumber] = useState(branch.gstNumber ?? "");
-  const [country, setCountry] = useState(branch.country);
-  const [taxRegime, setTaxRegime] = useState<TaxRegime>(branch.taxRegime);
-  const [taxMode, setTaxMode] = useState<TaxMode>(branch.taxMode);
-  const [taxLabel, setTaxLabel] = useState(branch.taxLabel ?? "");
-  const [taxId, setTaxId] = useState(branch.taxId ?? "");
-
   const [restaurantErrors, setRestaurantErrors] = useState<{
     name?: string;
     currency?: string;
@@ -351,15 +421,7 @@ function GeneralSettingsForm({
     loyaltyPointValue?: string;
   }>({});
 
-  const [branchErrors, setBranchErrors] = useState<{
-    branchName?: string;
-    country?: string;
-  }>({});
-
-  const preset = TAX_REGIME_PRESETS[taxRegime];
-
   const updateRestaurant = useUpdateRestaurantSettings(branchId);
-  const updateBranch = useUpdateBranchSettings(branchId);
 
   const onSubmitRestaurant = (e: React.FormEvent) => {
     e.preventDefault();
@@ -409,61 +471,9 @@ function GeneralSettingsForm({
     );
   };
 
-  const onSubmitBranch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const nextErrors: typeof branchErrors = {};
-    if (!branchName.trim()) {
-      nextErrors.branchName = "Branch name is required";
-    }
-    if (country && country.trim().length !== 2) {
-      nextErrors.country = "Country code must be 2 letters (e.g. IN, US)";
-    }
-
-    if (Object.keys(nextErrors).length > 0) {
-      setBranchErrors(nextErrors);
-      toast.error(Object.values(nextErrors)[0]);
-      return;
-    }
-    setBranchErrors({});
-
-    updateBranch.mutate(
-      {
-        name: branchName.trim(),
-        address: address.trim() || undefined,
-        phone: phone.trim() || undefined,
-        gstNumber: gstNumber.trim() || undefined,
-        country: country.trim().toUpperCase(),
-        taxRegime,
-        taxMode,
-        taxLabel: taxLabel.trim() || null,
-        taxId: taxId.trim() || null,
-      },
-      {
-        onSuccess: () => toast.success("Branch details saved successfully"),
-        onError: (err) =>
-          toast.error(
-            err instanceof ApiError || err instanceof Error
-              ? err.message
-              : "Could not save branch details"
-          ),
-      },
-    );
-  };
-
-  const onRegimeChange = (value: TaxRegime | null) => {
-    if (!value) return;
-    setTaxRegime(value);
-    // Switching regimes resets to that regime's own mode/country by
-    // default — a picker that silently kept the old mode would quietly
-    // mis-price every item on this branch (see settings.service.ts).
-    setTaxMode(TAX_REGIME_PRESETS[value].defaultMode);
-    setCountry(TAX_REGIME_PRESETS[value].defaultCountry);
-  };
-
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-      <Card className="flex flex-col gap-4 p-6">
-        <h2 className="text-[18px] font-medium text-foreground">Restaurant</h2>
+    <Card className="flex flex-col gap-4 p-6">
+      <h2 className="text-[18px] font-medium text-foreground">Restaurant</h2>
         <form onSubmit={onSubmitRestaurant} className="flex flex-col gap-4" noValidate>
           <div className="flex flex-col gap-2">
             <Label>Logo</Label>
@@ -637,7 +647,80 @@ function GeneralSettingsForm({
           </Button>
         </form>
       </Card>
+  );
+}
 
+function BranchSettingsCard({
+  branch,
+  branchId,
+}: {
+  branch: BranchSettings;
+  branchId: string | null;
+}) {
+  const [branchName, setBranchName] = useState(branch.name);
+  const [address, setAddress] = useState(branch.address ?? "");
+  const [phone, setPhone] = useState(branch.phone ?? "");
+  const [gstNumber, setGstNumber] = useState(branch.gstNumber ?? "");
+  const [country, setCountry] = useState(branch.country);
+  const [taxRegime, setTaxRegime] = useState<TaxRegime>(branch.taxRegime);
+  const [taxMode, setTaxMode] = useState<TaxMode>(branch.taxMode);
+  const [taxLabel, setTaxLabel] = useState(branch.taxLabel ?? "");
+  const [taxId, setTaxId] = useState(branch.taxId ?? "");
+  const [branchErrors, setBranchErrors] = useState<{
+    branchName?: string;
+    country?: string;
+  }>({});
+  const preset = TAX_REGIME_PRESETS[taxRegime];
+  const updateBranch = useUpdateBranchSettings(branchId);
+
+  const onSubmitBranch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const nextErrors: typeof branchErrors = {};
+    if (!branchName.trim()) {
+      nextErrors.branchName = "Branch name is required";
+    }
+    if (!country.trim()) {
+      nextErrors.country = "Country is required";
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setBranchErrors(nextErrors);
+      toast.error(Object.values(nextErrors)[0]);
+      return;
+    }
+    setBranchErrors({});
+
+    updateBranch.mutate(
+      {
+        name: branchName.trim(),
+        address: address.trim() || undefined,
+        phone: phone.trim() || undefined,
+        gstNumber: gstNumber.trim() || undefined,
+        country: country.trim().toUpperCase(),
+        taxRegime,
+        taxMode,
+        taxLabel: taxLabel.trim() || null,
+        taxId: taxId.trim() || null,
+      },
+      {
+        onSuccess: () => toast.success("Branch details saved successfully"),
+        onError: (err) =>
+          toast.error(
+            err instanceof ApiError || err instanceof Error
+              ? err.message
+              : "Could not save branch details"
+          ),
+      },
+    );
+  };
+
+  const onRegimeChange = (value: TaxRegime | null) => {
+    if (!value) return;
+    setTaxRegime(value);
+    setTaxMode(TAX_REGIME_PRESETS[value].defaultMode);
+    setCountry(TAX_REGIME_PRESETS[value].defaultCountry);
+  };
+
+  return (
       <Card className="flex flex-col gap-4 p-6">
         <h2 className="text-[18px] font-medium text-foreground">This branch</h2>
         <form onSubmit={onSubmitBranch} className="flex flex-col gap-4" noValidate>
@@ -741,6 +824,5 @@ function GeneralSettingsForm({
           </Button>
         </form>
       </Card>
-    </div>
   );
 }

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useBranch } from "@/hooks/use-branch";
 import { useWebhookActions, useWebhookDeliveries, useWebhookEvents, useWebhooks } from "@/hooks/use-webhooks";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -40,12 +41,14 @@ function Deliveries({ id }: { id: string }) {
 }
 
 export default function WebhooksPage() {
+  const { branches } = useBranch();
   const { data: hooks, isLoading } = useWebhooks();
   const { data: allEvents } = useWebhookEvents();
   const { create, setActive, remove, test } = useWebhookActions();
   const confirm = useConfirm();
   const [url, setUrl] = useState("");
   const [description, setDescription] = useState("");
+  const [webhookBranchId, setWebhookBranchId] = useState<string>("");
   const [events, setEvents] = useState<string[]>(["order.paid"]);
   const [secret, setSecret] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -84,7 +87,29 @@ export default function WebhooksPage() {
 
         <div className="flex flex-col gap-3">
           <Input placeholder="https://example.com/orderrestro-hook" value={url} onChange={(e) => setUrl(e.target.value)} />
-          <Input placeholder="Description (optional)" value={description} onChange={(e) => setDescription(e.target.value)} />
+          <div className="flex flex-wrap gap-2">
+            {branches.length > 1 && (
+              <select
+                aria-label="Webhook branch scope"
+                value={webhookBranchId}
+                onChange={(e) => setWebhookBranchId(e.target.value)}
+                className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+              >
+                <option value="">All branches</option>
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    Branch: {b.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            <Input
+              placeholder="Description (optional)"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="flex-1"
+            />
+          </div>
           <div className="flex flex-wrap gap-1.5">
             {allEvents?.map((e) => (
               <button
@@ -105,7 +130,12 @@ export default function WebhooksPage() {
               disabled={!url.trim() || events.length === 0 || create.isPending}
               onClick={() =>
                 create.mutate(
-                  { url: url.trim(), events, description: description.trim() || undefined },
+                  {
+                    url: url.trim(),
+                    events,
+                    description: description.trim() || undefined,
+                    branchId: webhookBranchId || null,
+                  },
                   {
                     onSuccess: (r) => {
                       setSecret(r.secret);
@@ -131,7 +161,12 @@ export default function WebhooksPage() {
             <div key={h.id} className="flex flex-col gap-2 px-4 py-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className={cn("truncate font-mono text-sm", !h.isActive && "text-muted-foreground line-through")}>{h.url}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className={cn("truncate font-mono text-sm", !h.isActive && "text-muted-foreground line-through")}>{h.url}</p>
+                    <span className="rounded-full border border-border px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                      {h.branch ? `Branch: ${h.branch.name}` : "All branches"}
+                    </span>
+                  </div>
                   <p className="text-xs text-muted-foreground">{h.events.join(", ")}{h.description && ` · ${h.description}`}</p>
                 </div>
                 <div className="flex gap-2">

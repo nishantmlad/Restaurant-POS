@@ -13,7 +13,8 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useBranch } from "@/hooks/use-branch";
-import { useSettings, useUpdateRestaurantSettings } from "@/hooks/use-settings";
+import { useSettings, useUpdateBranchSettings } from "@/hooks/use-settings";
+import { Select2, type Select2Option } from "@/components/ui/select2";
 import { api, ApiError } from "@/lib/api";
 
 interface PaymentGatewayConfig {
@@ -309,28 +310,34 @@ export default function PaymentGatewaySettingsPage() {
 }
 
 function PaymentMethodsCard() {
-  const { branchId } = useBranch();
+  const { branchId, branches, setBranchId } = useBranch();
   const { data, isLoading } = useSettings(branchId);
-  const updateRestaurant = useUpdateRestaurantSettings(branchId);
+  const updateBranch = useUpdateBranchSettings(branchId);
+  const branch = data?.branch;
   const restaurant = data?.restaurant;
 
   const [upiVpa, setUpiVpa] = useState("");
   const [upiPayeeName, setUpiPayeeName] = useState("");
 
   useEffect(() => {
-    if (restaurant) {
-      setUpiVpa(restaurant.upiVpa ?? "");
-      setUpiPayeeName(restaurant.upiPayeeName ?? "");
+    if (branch) {
+      setUpiVpa(branch.upiVpa ?? "");
+      setUpiPayeeName(branch.upiPayeeName ?? "");
     }
-  }, [restaurant?.id, restaurant?.upiVpa, restaurant?.upiPayeeName]);
+  }, [branch?.id, branch?.upiVpa, branch?.upiPayeeName]);
 
-  if (isLoading || !restaurant) {
+  if (isLoading || !branch || !restaurant) {
     return (
       <Card className="p-6">
         <Skeleton className="h-48 w-full rounded-xl" />
       </Card>
     );
   }
+
+  const branchOptions: Select2Option[] = branches.map((b) => ({
+    value: b.id,
+    label: b.name,
+  }));
 
   const toggleMethod = (
     field:
@@ -341,7 +348,7 @@ function PaymentMethodsCard() {
       | "codPaymentEnabled",
     value: boolean,
   ) => {
-    updateRestaurant.mutate(
+    updateBranch.mutate(
       { [field]: value },
       {
         onSuccess: () => toast.success("Payment method updated"),
@@ -352,7 +359,7 @@ function PaymentMethodsCard() {
 
   const handleSaveUpi = (e: React.FormEvent) => {
     e.preventDefault();
-    updateRestaurant.mutate(
+    updateBranch.mutate(
       {
         upiVpa: upiVpa.trim() || null,
         upiPayeeName: upiPayeeName.trim() || null,
@@ -382,7 +389,7 @@ function PaymentMethodsCard() {
       field: "cashPaymentEnabled",
       label: "Cash",
       description: "Display Cash option on POS & payment screens",
-      checked: restaurant.cashPaymentEnabled,
+      checked: branch.cashPaymentEnabled,
       icon: Banknote,
     },
     {
@@ -390,7 +397,7 @@ function PaymentMethodsCard() {
       field: "upiPaymentEnabled",
       label: "UPI",
       description: "Display UPI option & QR on payment screens and Kiosk",
-      checked: restaurant.upiPaymentEnabled,
+      checked: branch.upiPaymentEnabled,
       icon: QrCode,
     },
     {
@@ -398,7 +405,7 @@ function PaymentMethodsCard() {
       field: "cardPaymentEnabled",
       label: "Card",
       description: "Display Card option on POS & payment screens",
-      checked: restaurant.cardPaymentEnabled,
+      checked: branch.cardPaymentEnabled,
       icon: CreditCard,
     },
     {
@@ -406,7 +413,7 @@ function PaymentMethodsCard() {
       field: "otherPaymentEnabled",
       label: "Other",
       description: "Display Other payment option on POS & payment screens",
-      checked: restaurant.otherPaymentEnabled,
+      checked: branch.otherPaymentEnabled,
       icon: Wallet,
     },
     {
@@ -414,18 +421,36 @@ function PaymentMethodsCard() {
       field: "codPaymentEnabled",
       label: "Cash on Delivery (COD)",
       description: "Display Cash on Delivery button on delivery checkout",
-      checked: restaurant.codPaymentEnabled,
+      checked: branch.codPaymentEnabled,
       icon: Truck,
     },
   ];
 
   return (
     <Card className="p-6 flex flex-col gap-5">
-      <div className="border-b border-border/80 pb-4">
-        <h2 className="text-lg font-semibold text-foreground">Payment Methods</h2>
-        <p className="text-xs text-muted-foreground">
-          Enable or disable payment options across POS checkout, order settlement, delivery COD, and Kiosk.
-        </p>
+      <div className="border-b border-border/80 pb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-semibold text-foreground">Payment Methods</h2>
+            <span className="rounded-full border border-border px-2.5 py-0.5 text-[11px] font-medium text-foreground">
+              Branch: {branch.name}
+            </span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Enable or disable payment options for {branch.name} across POS checkout, order settlement, delivery COD, and Kiosk.
+          </p>
+        </div>
+        {branches.length > 1 && (
+          <div className="w-52">
+            <Select2
+              value={branchId ?? ""}
+              onChange={(v) => v && setBranchId(v)}
+              options={branchOptions}
+              placeholder="Switch branch"
+              searchPlaceholder="Search branch…"
+            />
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -448,7 +473,7 @@ function PaymentMethodsCard() {
               <Switch
                 id={item.id}
                 checked={item.checked}
-                disabled={updateRestaurant.isPending}
+                disabled={updateBranch.isPending}
                 onCheckedChange={(v) => toggleMethod(item.field, v)}
               />
             </div>
@@ -456,7 +481,7 @@ function PaymentMethodsCard() {
         })}
       </div>
 
-      {restaurant.upiPaymentEnabled && (
+      {branch.upiPaymentEnabled && (
         <form
           onSubmit={handleSaveUpi}
           className="flex flex-col gap-4 rounded-xl border border-border/80 bg-muted/20 p-4"
@@ -486,8 +511,8 @@ function PaymentMethodsCard() {
               />
             </div>
           </div>
-          <Button type="submit" disabled={updateRestaurant.isPending} className="self-start" size="sm">
-            {updateRestaurant.isPending ? "Saving…" : "Save UPI details"}
+          <Button type="submit" disabled={updateBranch.isPending} className="self-start" size="sm">
+            {updateBranch.isPending ? "Saving…" : "Save UPI details"}
           </Button>
         </form>
       )}

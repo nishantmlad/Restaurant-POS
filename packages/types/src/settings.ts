@@ -15,22 +15,6 @@ export const restaurantSettingsSchema = z.object({
   logoUrl: z.string().max(2048).optional().nullable(),
   currency: z.string().optional(),
   timezone: z.string().optional(),
-  // UPI id such as "name@okbank" (VPA format per NPCI: handle@psp).
-  upiVpa: z
-    .string()
-    .trim()
-    .regex(/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z][a-zA-Z0-9]{1,64}$/, "Enter a valid UPI id like name@bank")
-    .optional()
-    .nullable(),
-  upiPayeeName: z.string().trim().max(60).optional().nullable(),
-  cashPaymentEnabled: z.boolean().optional(),
-  upiPaymentEnabled: z.boolean().optional(),
-  cardPaymentEnabled: z.boolean().optional(),
-  otherPaymentEnabled: z.boolean().optional(),
-  codPaymentEnabled: z.boolean().optional(),
-  dineInEnabled: z.boolean().optional(),
-  takeawayEnabled: z.boolean().optional(),
-  deliveryEnabled: z.boolean().optional(),
   loyaltyPointValue: z.coerce.number().min(0).optional(),
   loyaltyEarnPerCurrency: z.coerce.number().int().positive().optional(),
 });
@@ -144,6 +128,22 @@ export const branchSettingsSchema = z.object({
   printerComPort: z.string().trim().max(20).nullable().optional(),
   printerName: z.string().trim().max(120).nullable().optional(),
   printTemplate: printTemplateSchema.optional().nullable(),
+  // Branch-wise UPI id, payment method toggles, and order type toggles
+  upiVpa: z
+    .string()
+    .trim()
+    .regex(/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z][a-zA-Z0-9]{1,64}$/, "Enter a valid UPI id like name@bank")
+    .optional()
+    .nullable(),
+  upiPayeeName: z.string().trim().max(60).optional().nullable(),
+  cashPaymentEnabled: z.boolean().optional(),
+  upiPaymentEnabled: z.boolean().optional(),
+  cardPaymentEnabled: z.boolean().optional(),
+  otherPaymentEnabled: z.boolean().optional(),
+  codPaymentEnabled: z.boolean().optional(),
+  dineInEnabled: z.boolean().optional(),
+  takeawayEnabled: z.boolean().optional(),
+  deliveryEnabled: z.boolean().optional(),
 });
 export type BranchSettingsDto = z.infer<typeof branchSettingsSchema>;
 
@@ -154,6 +154,15 @@ export const createBranchSchema = z.object({
   gstNumber: z.string().trim().max(30).optional(),
 });
 export type CreateBranchDto = z.infer<typeof createBranchSchema>;
+
+export const updateBranchSchema = z.object({
+  name: z.string().trim().min(1, "Branch name is required").max(100).optional(),
+  address: z.string().trim().max(300).optional().nullable(),
+  phone: z.string().trim().max(30).optional().nullable(),
+  gstNumber: z.string().trim().max(30).optional().nullable(),
+  isActive: z.boolean().optional(),
+});
+export type UpdateBranchDto = z.infer<typeof updateBranchSchema>;
 
 export const WHATSAPP_PROVIDERS = ["META_CLOUD", "TWILIO", "CUSTOM_WEBHOOK", "DEV_SANDBOX"] as const;
 export type WhatsAppProvider = (typeof WHATSAPP_PROVIDERS)[number];

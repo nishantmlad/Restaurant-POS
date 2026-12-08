@@ -72,8 +72,8 @@ export function SettleOrderDialog({
   const { data: settings } = useSettings(branchId);
   const { data: posPayment } = usePosPaymentInfo();
   const enabledMethodKeys = useMemo(
-    () => getEnabledPaymentMethods(posPayment ?? settings?.restaurant),
-    [posPayment, settings?.restaurant],
+    () => getEnabledPaymentMethods(posPayment ?? settings?.branch),
+    [posPayment, settings?.branch],
   );
   const visibleMethods = useMemo(
     () => METHODS.filter((m) => enabledMethodKeys.includes(m.key)),
@@ -116,11 +116,11 @@ export function SettleOrderDialog({
   const changeDue = Math.max(0, tendered - total);
   const splitPlan = planSplitPayments(splitRows, total);
 
-  const payeeVpa = posPayment?.upiVpa ?? settings?.restaurant.upiVpa;
+  const payeeVpa = posPayment?.upiVpa ?? settings?.branch.upiVpa;
   const payeeName =
     posPayment?.upiPayeeName ||
     posPayment?.name ||
-    settings?.restaurant.upiPayeeName ||
+    settings?.branch.upiPayeeName ||
     settings?.restaurant.name ||
     "Restaurant";
   const upiUri =
