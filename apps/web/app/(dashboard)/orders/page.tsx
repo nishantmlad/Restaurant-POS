@@ -762,6 +762,16 @@ function getKitchenStatusBadge(order: ManagedOrder) {
   );
 }
 
+/** Whether an order is eligible for payment collection in list/card quick actions */
+function canCollectOrderPayment(order: ManagedOrder): boolean {
+  const isPending = order.acceptance === "PENDING";
+  const isPaid = order.status === "PAID";
+  const isRejected = order.acceptance === "REJECTED";
+  const isCancelled = order.status === "CANCELLED";
+  const isRefunded = ((order as { refunds?: unknown[] }).refunds?.length ?? 0) > 0;
+  return !isPending && !isPaid && !isRejected && !isCancelled && !isRefunded;
+}
+
 /** Rich Card View for Individual Order */
 function OrderCard({
   order,
@@ -925,7 +935,7 @@ function OrderCard({
           ) : (
             /* View, Pay & Print for regular orders */
             <>
-              {order.status !== "PAID" && (
+              {canCollectOrderPayment(order) && (
                 <Button
                   type="button"
                   size="sm"
@@ -1069,7 +1079,7 @@ function OrderRow({
 
       {/* Quick Actions */}
       <div className="flex items-center gap-1.5 shrink-0">
-        {order.status !== "PAID" && !isRejected && !isCancelled && !isPending && (
+        {canCollectOrderPayment(order) && (
           <Button
             type="button"
             size="sm"
