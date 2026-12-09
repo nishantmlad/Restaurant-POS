@@ -27,6 +27,17 @@ export function BranchSwitcher() {
 
   if (branches.length === 0) return null;
 
+  if (!canManageBranches) {
+    return (
+      <div className="flex w-full items-center gap-2 rounded-xl border border-sidebar-border bg-sidebar px-3 py-2 text-left text-sm">
+        <Store className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <span className="flex-1 truncate font-medium text-sidebar-foreground">
+          {current?.name ?? branches[0]?.name}
+        </span>
+      </div>
+    );
+  }
+
   return (
     <>
       <DropdownMenu>
