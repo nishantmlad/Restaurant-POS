@@ -127,8 +127,21 @@ export class PaymentGatewayController {
     if (payload?.event === 'order.paid' || payload?.event === 'payment.captured') {
       const paymentEntity = payload?.payload?.payment?.entity;
       const orderEntity = payload?.payload?.order?.entity;
-      const receipt = orderEntity?.receipt || paymentEntity?.description;
-      if (receipt) {
+      const notes = orderEntity?.notes || paymentEntity?.notes;
+      const receipt: string | undefined =
+        orderEntity?.receipt || paymentEntity?.description;
+
+      if (notes?.type === 'DELIVERY_COD' && notes?.orderId) {
+        await this.gateway.markDeliveryUpiPaid(
+          String(notes.orderId),
+          paymentEntity?.id,
+        );
+      } else if (receipt?.startsWith('delivery_')) {
+        await this.gateway.markDeliveryUpiPaid(
+          receipt.replace(/^delivery_/, ''),
+          paymentEntity?.id,
+        );
+      } else if (receipt) {
         await this.gateway.markPaymentVerified(
           receipt,
           'RAZORPAY_WEBHOOK',
@@ -137,6 +150,24 @@ export class PaymentGatewayController {
       }
     }
     return { received: true };
+  }
+
+  // 4. Dedicated Delivery UPI Webhook (supports Razorpay signature or direct orderId callback)
+  @Post('public/webhooks/delivery-upi')
+  async handleDeliveryUpiWebhook(
+    @Body() payload: { orderId?: string; paymentId?: string },
+    @Headers('x-razorpay-signature') signature?: string,
+  ) {
+    if (
+      signature &&
+      !this.gateway.verifyWebhookSignature(JSON.stringify(payload), signature)
+    ) {
+      throw new UnauthorizedException('Invalid webhook signature');
+    }
+    if (!payload?.orderId) {
+      return { received: false, reason: 'Missing orderId' };
+    }
+    return this.gateway.markDeliveryUpiPaid(payload.orderId, payload.paymentId);
   }
 }
 

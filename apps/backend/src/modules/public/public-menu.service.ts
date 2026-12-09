@@ -442,9 +442,13 @@ export class PublicMenuService {
     guestName: string | null;
     cancelReason: string | null;
     customer: { name: string | null } | null;
-    driver: { name: string } | null;
+    driver: { name: string; phone?: string | null } | null;
     deliveryZone: { name: string } | null;
-    branch: { name: string; restaurant: { name: string; logoUrl: string | null } };
+    branch: {
+      name: string;
+      phone?: string | null;
+      restaurant: { name: string; logoUrl: string | null };
+    };
     kots: { status: string; acceptedAt: Date | null; readyAt: Date | null; servedAt: Date | null }[];
     items: {
       nameSnapshot: string;
@@ -469,6 +473,12 @@ export class PublicMenuService {
       .map((k) => k.readyAt)
       .filter((d): d is Date => Boolean(d));
 
+    const isActiveDelivery =
+      stage !== 'DELIVERED' &&
+      stage !== 'CANCELLED' &&
+      (order.deliveryStatus === 'ASSIGNED' ||
+        order.deliveryStatus === 'PICKED_UP');
+
     return {
       orderId: order.id,
       branchId: order.branchId,
@@ -476,6 +486,7 @@ export class PublicMenuService {
       dailyToken: order.dailyToken,
       restaurantName: order.branch.restaurant.name,
       branchName: order.branch.name,
+      branchPhone: order.branch.phone ?? null,
       logoUrl: order.branch.restaurant.logoUrl,
       stage,
       acceptance: order.acceptance,
@@ -483,6 +494,7 @@ export class PublicMenuService {
       kitchenStatus,
       deliveryStatus: order.deliveryStatus,
       driverName: order.driver?.name ?? null,
+      driverPhone: isActiveDelivery ? (order.driver?.phone ?? null) : null,
       zoneName: order.deliveryZone?.name ?? null,
       customerFirstName,
       cancelReason: order.cancelReason,
@@ -505,11 +517,12 @@ export class PublicMenuService {
 
   private readonly trackingInclude = {
     customer: { select: { name: true, phone: true } },
-    driver: { select: { name: true } },
+    driver: { select: { name: true, phone: true } },
     deliveryZone: { select: { name: true } },
     branch: {
       select: {
         name: true,
+        phone: true,
         restaurant: { select: { name: true, logoUrl: true } },
       },
     },

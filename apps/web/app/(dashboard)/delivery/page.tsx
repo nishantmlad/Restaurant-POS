@@ -1,9 +1,20 @@
 "use client";
 
 import { resolveDeliveryTrackingStage } from "@nodedr-restaurant/types";
-import { Copy, ExternalLink, MessageCircle } from "lucide-react";
+import {
+  Banknote,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  ExternalLink,
+  MessageCircle,
+  Navigation,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { DriverMobileView } from "@/components/delivery/driver-mobile-view";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -12,9 +23,13 @@ import { DeliveryTracker, deliveryStageLabel } from "@/components/orders/deliver
 import { useCurrentUser } from "@/hooks/use-auth";
 import { useBranch } from "@/hooks/use-branch";
 import {
+  buildGoogleMapsUrl,
   useDeliveries,
   useDeliveryActions,
+  useDriverCollections,
+  useDriverSummary,
   useDrivers,
+  useSettleDriverCash,
   useZoneActions,
   useZones,
   type DeliveryOrder,
@@ -36,7 +51,17 @@ const STATUS_LABEL: Record<DeliveryStatus, string> = {
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong");
 
-function DeliveryCard({ order, branchId }: { order: DeliveryOrder; branchId: string | null }) {
+function DeliveryCard({
+  order,
+  branchId,
+  googleMapsEnabled,
+  googleMapsRegion,
+}: {
+  order: DeliveryOrder;
+  branchId: string | null;
+  googleMapsEnabled: boolean;
+  googleMapsRegion: string | null;
+}) {
   const { data: me } = useCurrentUser();
   const { data: drivers } = useDrivers(branchId);
   const { assign, setStatus } = useDeliveryActions(branchId);
@@ -185,6 +210,27 @@ function DeliveryCard({ order, branchId }: { order: DeliveryOrder; branchId: str
             <ExternalLink className="mr-1 h-3.5 w-3.5" />
             Track
           </a>
+          {googleMapsEnabled &&
+            (() => {
+              const mapsUrl = buildGoogleMapsUrl(
+                order.deliveryAddress,
+                order.deliveryPincode,
+                googleMapsRegion,
+              );
+              if (!mapsUrl) return null;
+              return (
+                <a
+                  href={mapsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-8 items-center rounded-md px-2 text-xs font-medium text-sky-700 hover:bg-sky-500/10 dark:text-sky-400"
+                  title="Open delivery address in Google Maps"
+                >
+                  <Navigation className="mr-1 h-3.5 w-3.5" />
+                  Maps
+                </a>
+              );
+            })()}
           {order.deliveryPhone && (
             <a
               href={`https://wa.me/${order.deliveryPhone.replace(/[^\d]/g, "")}?text=${encodeURIComponent(
@@ -369,40 +415,260 @@ function ZonesTab({ branchId }: { branchId: string | null }) {
   );
 }
 
+function DriverCollectionsTab({ branchId }: { branchId: string | null }) {
+  const today = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  })();
+  const [date, setDate] = useState(today);
+  const [expandedDriverId, setExpandedDriverId] = useState<string | null>(null);
+  const { data, isLoading } = useDriverCollections(branchId, date);
+  const settle = useSettleDriverCash(branchId);
+  const confirm = useConfirm();
+
+  const drivers = data?.drivers ?? [];
+  const totalCash = drivers.reduce((s, d) => s + d.cashCollected, 0);
+  const totalUpi = drivers.reduce((s, d) => s + d.upiCollected, 0);
+  const totalPendingCash = drivers
+    .filter((d) => !d.settlement)
+    .reduce((s, d) => s + d.cashCollected, 0);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <label htmlFor="collections-date" className="text-xs font-medium text-muted-foreground">
+            Date:
+          </label>
+          <Input
+            id="collections-date"
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className="h-9 w-40"
+          />
+        </div>
+
+        <div className="flex flex-wrap gap-3 text-xs">
+          <span className="rounded-lg border border-border bg-card px-3 py-1.5">
+            Cash: <strong>{formatCurrency(totalCash)}</strong>
+          </span>
+          <span className="rounded-lg border border-border bg-card px-3 py-1.5">
+            UPI: <strong>{formatCurrency(totalUpi)}</strong>
+          </span>
+          <span className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-amber-800 dark:text-amber-300">
+            Pending Cash Handover: <strong>{formatCurrency(totalPendingCash)}</strong>
+          </span>
+        </div>
+      </div>
+
+      {isLoading ? (
+        <Skeleton className="h-40 w-full rounded-xl" />
+      ) : drivers.length === 0 ? (
+        <Card className="p-8 text-center text-sm text-muted-foreground">
+          No delivery drivers found for this branch.
+        </Card>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {drivers.map((row) => {
+            const expanded = expandedDriverId === row.driverId;
+            return (
+              <Card key={row.driverId} className="p-4 flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-semibold text-foreground">
+                        {row.driverName}
+                      </h3>
+                      <Badge variant="secondary" className="text-[11px]">
+                        {row.deliveredCount} delivered
+                      </Badge>
+                      {row.settlement ? (
+                        <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 text-[11px]">
+                          <CheckCircle2 className="h-3 w-3 mr-1" />
+                          Collected by {row.settlement.collectedByName} ({time(row.settlement.settledAt)})
+                        </Badge>
+                      ) : row.cashCollected > 0 ? (
+                        <Badge className="bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30 text-[11px]">
+                          Pending Cash Handover
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Cash: <strong className="text-foreground">{formatCurrency(row.cashCollected)}</strong> ·
+                      UPI: <strong className="text-foreground ml-1">{formatCurrency(row.upiCollected)}</strong> ·
+                      Total: <strong className="text-foreground ml-1">{formatCurrency(row.totalCollected)}</strong>
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 text-xs"
+                      onClick={() =>
+                        setExpandedDriverId(expanded ? null : row.driverId)
+                      }
+                    >
+                      {expanded ? (
+                        <>
+                          <ChevronUp className="h-3.5 w-3.5 mr-1" />
+                          Hide Orders
+                        </>
+                      ) : (
+                        <>
+                          <ChevronDown className="h-3.5 w-3.5 mr-1" />
+                          View Orders ({row.orders.length})
+                        </>
+                      )}
+                    </Button>
+
+                    {!row.settlement && row.deliveredCount > 0 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                        disabled={settle.isPending}
+                        onClick={async () => {
+                          const ok = await confirm({
+                            title: `Collect ${formatCurrency(row.cashCollected)} from ${row.driverName}?`,
+                            description: `Marks ${row.driverName}'s cash collection for ${date} as handed over and settled (UPI: ${formatCurrency(row.upiCollected)}).`,
+                            confirmText: "Confirm Cash Collected",
+                          });
+                          if (!ok) return;
+                          settle.mutate(
+                            { driverId: row.driverId, date },
+                            {
+                              onSuccess: () =>
+                                toast.success(`Cash collected from ${row.driverName}`),
+                              onError: (e) => toast.error(errMsg(e)),
+                            },
+                          );
+                        }}
+                      >
+                        <Banknote className="h-3.5 w-3.5 mr-1" />
+                        Collect Cash ({formatCurrency(row.cashCollected)})
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {expanded && (
+                  <div className="border-t border-border/70 pt-3">
+                    {row.orders.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        No delivered orders on {date}.
+                      </p>
+                    ) : (
+                      <div className="rounded-lg border border-border divide-y divide-border text-xs">
+                        {row.orders.map((o) => {
+                          const methods = [
+                            ...new Set((o.payments ?? []).map((p) => p.method)),
+                          ].join(" + ");
+                          return (
+                            <div
+                              key={o.id}
+                              className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+                            >
+                              <div>
+                                <span className="font-semibold text-foreground">
+                                  #{o.orderNumber}
+                                </span>
+                                <span className="text-muted-foreground ml-2">
+                                  {o.guestName ?? "Guest"} · {methods || "PREPAID"}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-3">
+                                {o.deliveredAt && (
+                                  <span className="text-muted-foreground">
+                                    {time(o.deliveredAt)}
+                                  </span>
+                                )}
+                                <span className="font-bold tabular-nums text-foreground">
+                                  {formatCurrency(o.totalAmount)}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </Card>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function DeliveryPage() {
   const { branchId } = useBranch();
-  const [tab, setTab] = useState<"active" | "history" | "zones">("active");
+  const { data: me } = useCurrentUser();
+  const isDeliveryStaff = me?.user.roleName === "DELIVERY_STAFF";
+  const [tab, setTab] = useState<"active" | "history" | "collections" | "zones" | "driver">("active");
   const { data: orders, isLoading } = useDeliveries(branchId, tab === "history");
+  const { data: summary } = useDriverSummary(branchId);
+
+  if (isDeliveryStaff) {
+    return <DriverMobileView branchId={branchId} />;
+  }
+
+  const googleMapsEnabled = summary?.googleMapsEnabled ?? true;
+  const googleMapsRegion = summary?.googleMapsRegion ?? null;
 
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Delivery</h1>
-        <p className="text-sm text-muted-foreground">Assign drivers, track deliveries, and manage zones</p>
+        <p className="text-sm text-muted-foreground">Assign drivers, track deliveries, collect COD cash, and manage zones</p>
       </div>
-      <div className="flex gap-2">
-        {(["active", "history", "zones"] as const).map((t) => (
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            { key: "active", label: "Active" },
+            { key: "history", label: "History" },
+            { key: "collections", label: "Driver Collections" },
+            { key: "zones", label: "Zones" },
+            { key: "driver", label: "Driver Mobile View" },
+          ] as const
+        ).map((t) => (
           <button
-            key={t}
+            key={t.key}
             type="button"
-            onClick={() => setTab(t)}
+            onClick={() => setTab(t.key)}
             className={cn(
-              "rounded-full border px-3.5 py-1 text-xs capitalize transition-colors",
-              tab === t ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:bg-secondary",
+              "rounded-full border px-3.5 py-1 text-xs transition-colors",
+              tab === t.key
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border text-muted-foreground hover:bg-secondary",
             )}
           >
-            {t}
+            {t.label}
           </button>
         ))}
       </div>
-      {tab === "zones" ? (
+      {tab === "driver" ? (
+        <DriverMobileView branchId={branchId} />
+      ) : tab === "collections" ? (
+        <DriverCollectionsTab branchId={branchId} />
+      ) : tab === "zones" ? (
         <ZonesTab branchId={branchId} />
       ) : isLoading ? (
         <Skeleton className="h-24" />
       ) : orders && orders.length > 0 ? (
         <div className="grid gap-4 lg:grid-cols-2">
           {orders.map((o) => (
-            <DeliveryCard key={o.id} order={o} branchId={branchId} />
+            <DeliveryCard
+              key={o.id}
+              order={o}
+              branchId={branchId}
+              googleMapsEnabled={googleMapsEnabled}
+              googleMapsRegion={googleMapsRegion}
+            />
           ))}
         </div>
       ) : (

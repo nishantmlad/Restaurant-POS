@@ -494,6 +494,105 @@ export class PaymentGatewayService {
     };
   }
 
+  async createDeliveryUpiOrder(params: {
+    orderId: string;
+    orderNumber: string;
+    amount: number;
+    currency: string;
+    upiVpa: string | null;
+    payeeName: string;
+  }) {
+    const config = this.getRawConfig();
+    let razorpayOrderId: string | undefined;
+
+    const rzp = this.getRazorpayClient();
+    if (config.enabled && rzp && params.amount > 0) {
+      try {
+        const order = await rzp.orders.create({
+          amount: Math.round(params.amount * 100),
+          currency: params.currency || 'INR',
+          receipt: `delivery_${params.orderId}`,
+          notes: {
+            type: 'DELIVERY_COD',
+            orderId: params.orderId,
+            orderNumber: params.orderNumber,
+          },
+        });
+        if (order?.id) {
+          razorpayOrderId = order.id;
+        }
+      } catch (err) {
+        this.logger.warn('Failed to create Razorpay order for delivery:', err);
+      }
+    }
+
+    const vpa = params.upiVpa || 'merchant@razorpay';
+    const payee = encodeURIComponent(params.payeeName || 'Restaurant');
+    const amt = params.amount.toFixed(2);
+    const note = encodeURIComponent(`Order #${params.orderNumber}`);
+    const upiUri = `upi://pay?pa=${vpa}&pn=${payee}&am=${amt}&cu=${params.currency || 'INR'}&tn=${note}&tr=${params.orderId}`;
+
+    return {
+      orderId: params.orderId,
+      orderNumber: params.orderNumber,
+      amount: params.amount,
+      upiUri,
+      upiVpa: params.upiVpa,
+      payeeName: params.payeeName,
+      razorpayOrderId,
+      razorpayEnabled: config.enabled,
+      isTestMode: config.testMode,
+    };
+  }
+
+  async markDeliveryUpiPaid(orderId: string, externalPaymentId?: string) {
+    const order = await this.prisma.order.findFirst({
+      where: { id: orderId, type: 'DELIVERY' },
+      include: { payments: { select: { amount: true } } },
+    });
+    if (!order) {
+      this.logger.warn(`Delivery webhook: order ${orderId} not found`);
+      return { ok: false, reason: 'Order not found' };
+    }
+    if (order.status === 'PAID' && order.deliveryStatus === 'DELIVERED') {
+      return { ok: true, alreadySettled: true };
+    }
+
+    const paidSum = order.payments.reduce((s, p) => s + Number(p.amount), 0);
+    const remaining = Math.max(
+      0,
+      Math.round((Number(order.totalAmount) - paidSum) * 100) / 100,
+    );
+
+    await this.prisma.$transaction(async (tx) => {
+      if (remaining > 0 && order.status !== 'PAID') {
+        await tx.payment.create({
+          data: {
+            orderId: order.id,
+            method: 'UPI',
+            amount: remaining,
+            reference: externalPaymentId ?? null,
+            createdById: order.driverId ?? null,
+          },
+        });
+      }
+      await tx.order.update({
+        where: { id: order.id },
+        data: {
+          status: 'PAID',
+          deliveryStatus: 'DELIVERED',
+          deliveredAt: order.deliveredAt ?? new Date(),
+        },
+      });
+    });
+
+    this.realtime.emitToBranch(order.branchId, 'order.updated', { id: order.id });
+    this.logger.log(
+      `Delivery order #${order.orderNumber} (${order.id}) marked UPI paid & delivered via webhook`,
+    );
+    return { ok: true, orderId: order.id, orderNumber: order.orderNumber };
+  }
+
   verifyWebhookSignature(bodyText: string, signature?: string): boolean {
     const config = this.getRawConfig();
     if (!config.webhookSecret) {

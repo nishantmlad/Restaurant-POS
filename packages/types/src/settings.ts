@@ -144,6 +144,9 @@ export const branchSettingsSchema = z.object({
   dineInEnabled: z.boolean().optional(),
   takeawayEnabled: z.boolean().optional(),
   deliveryEnabled: z.boolean().optional(),
+  googleMapsEnabled: z.boolean().optional(),
+  googleMapsApiKey: z.string().trim().max(200).optional().nullable(),
+  googleMapsRegion: z.string().trim().max(120).optional().nullable(),
 });
 export type BranchSettingsDto = z.infer<typeof branchSettingsSchema>;
 

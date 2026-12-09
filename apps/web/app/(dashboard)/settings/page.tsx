@@ -183,6 +183,8 @@ export default function SettingsPage() {
 
             <OnlineOrdersCard key={`online-${data.branch.id}`} branchId={branchId} branch={data.branch} />
 
+            <GoogleMapsCard key={`gmaps-${data.branch.id}`} branchId={branchId} branch={data.branch} />
+
             <KioskCard key={`kiosk-${data.branch.id}`} branchId={branchId} branch={data.branch} />
 
             <PrinterDiagnosticsCard />
@@ -290,6 +292,101 @@ function OrderTypesCard({
           </div>
         ))}
       </div>
+    </Card>
+  );
+}
+
+function GoogleMapsCard({
+  branchId,
+  branch,
+}: {
+  branchId: string | null;
+  branch: BranchSettings;
+}) {
+  const update = useUpdateBranchSettings(branchId);
+  const [apiKey, setApiKey] = useState(branch.googleMapsApiKey ?? "");
+  const [region, setRegion] = useState(branch.googleMapsRegion ?? "");
+
+  const toggleEnabled = (value: boolean) =>
+    update.mutate(
+      { googleMapsEnabled: value },
+      {
+        onSuccess: () => toast.success("Google Maps setting saved"),
+        onError: (err) => toast.error(err instanceof ApiError ? err.message : "Could not save"),
+      },
+    );
+
+  const handleSaveConfig = (e: React.FormEvent) => {
+    e.preventDefault();
+    update.mutate(
+      {
+        googleMapsApiKey: apiKey.trim() || null,
+        googleMapsRegion: region.trim() || null,
+      },
+      {
+        onSuccess: () => toast.success("Google Maps configuration saved"),
+        onError: (err) => toast.error(err instanceof ApiError ? err.message : "Could not save"),
+      },
+    );
+  };
+
+  return (
+    <Card className="flex flex-col gap-4 p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-[18px] font-medium text-foreground">Google Maps (Delivery Navigation)</h2>
+          <p className="text-xs text-muted-foreground">
+            Show 1-tap &ldquo;Open Google Maps&rdquo; buttons for delivery addresses in the driver mobile view.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Label htmlFor="gmaps-enabled" className="text-sm font-medium cursor-pointer">
+            {branch.googleMapsEnabled ? "Enabled" : "Disabled"}
+          </Label>
+          <Switch
+            id="gmaps-enabled"
+            checked={branch.googleMapsEnabled}
+            disabled={update.isPending}
+            onCheckedChange={toggleEnabled}
+          />
+        </div>
+      </div>
+
+      {branch.googleMapsEnabled && (
+        <form onSubmit={handleSaveConfig} className="grid grid-cols-1 gap-4 sm:grid-cols-2 border-t border-border/70 pt-4">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="gmaps-region">Default City / Region Suffix (Optional)</Label>
+            <Input
+              id="gmaps-region"
+              value={region}
+              onChange={(e) => setRegion(e.target.value)}
+              placeholder="e.g. Surat, Gujarat, India"
+            />
+            <p className="text-xs text-muted-foreground">
+              Appended to short delivery addresses when launching Google Maps.
+            </p>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="gmaps-api-key">Google Maps API Key (Optional)</Label>
+            <Input
+              id="gmaps-api-key"
+              type="password"
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+              placeholder="AIza..."
+              autoComplete="off"
+            />
+            <p className="text-xs text-muted-foreground">
+              Optional key for Maps API integration; 1-tap Google Maps links also work without a key.
+            </p>
+          </div>
+          <div className="sm:col-span-2">
+            <Button type="submit" size="sm" disabled={update.isPending}>
+              {update.isPending ? "Saving…" : "Save Google Maps config"}
+            </Button>
+          </div>
+        </form>
+      )}
     </Card>
   );
 }

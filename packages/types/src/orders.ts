@@ -87,6 +87,7 @@ export const assignDriverSchema = z.object({ driverId: z.string().min(1) });
 export const deliveryStatusUpdateSchema = z.object({
   status: deliveryStatusSchema,
   collectCash: z.boolean().optional(),
+  collectMethod: z.enum(["CASH", "UPI"]).optional(),
 });
 
 export const createOrderSchema = z.object({

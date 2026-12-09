@@ -155,6 +155,11 @@ model Branch {
   takeawayEnabled Boolean @default(true)
   deliveryEnabled Boolean @default(true)
 
+  // Branch-wise Google Maps configuration for Delivery navigation
+  googleMapsEnabled Boolean @default(true)
+  googleMapsApiKey  String?
+  googleMapsRegion  String?
+
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -185,6 +190,7 @@ model Branch {
   notifications      Notification[]
   integrationApiKeys IntegrationApiKey[]
   webhookEndpoints   WebhookEndpoint[]
+  driverSettlements  DriverCashSettlement[]
 
   @@index([restaurantId])
   @@map("branches")
@@ -290,6 +296,10 @@ model User {
 
   staffApiKeys              StaffApiKey[]
   integrationApiKeysCreated IntegrationApiKey[] @relation("IntegrationApiKeyCreatedBy")
+
+  // Driver COD cash handover settlements (end-of-day)
+  driverSettlementsTaken     DriverCashSettlement[] @relation("DriverSettlementDriver")
+  driverSettlementsCollected DriverCashSettlement[] @relation("DriverSettlementCollector")
 
   @@unique([restaurantId, email])
   @@index([restaurantId])
@@ -2317,4 +2327,23 @@ model SyncChange {
 
   @@index([tbl, pkKey], map: "sync_changes_row_idx")
   @@map("sync_changes")
+}
+
+model DriverCashSettlement {
+  id            String   @id @default(cuid())
+  branchId      String
+  branch        Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  driverId      String
+  driver        User     @relation("DriverSettlementDriver", fields: [driverId], references: [id], onDelete: Cascade)
+  collectedById String
+  collectedBy   User     @relation("DriverSettlementCollector", fields: [collectedById], references: [id], onDelete: Restrict)
+  date          String
+  cashAmount    Decimal  @db.Decimal(10, 2)
+  upiAmount     Decimal  @db.Decimal(10, 2)
+  notes         String?
+  settledAt     DateTime @default(now())
+
+  @@unique([branchId, driverId, date])
+  @@index([branchId, date])
+  @@map("driver_cash_settlements")
 }

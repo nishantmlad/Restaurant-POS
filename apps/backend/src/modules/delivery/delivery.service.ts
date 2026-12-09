@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type {
   DeliveryStatusDto,
@@ -15,6 +16,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { RealtimeGateway } from '../../realtime/realtime.gateway';
 import { MessagingService } from '../messaging/messaging.service';
 import { buildDeliveryTrackingUrl } from '../orders/escpos-receipt';
+import { PaymentGatewayService } from '../payments/payment-gateway.service';
 import { WebhooksService } from '../webhooks/webhooks.service';
 
 // Forward-only lifecycle; FAILED is reachable from any open state.
@@ -52,6 +54,7 @@ export class DeliveryService {
     private readonly realtime: RealtimeGateway,
     private readonly webhooks: WebhooksService,
     private readonly messaging: MessagingService,
+    @Optional() private readonly gateway?: PaymentGatewayService,
   ) {}
 
   // --- Zones ---------------------------------------------------------------
@@ -127,6 +130,383 @@ export class DeliveryService {
 
   // --- Deliveries ----------------------------------------------------------
 
+  private dateKey(d = new Date()): string {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  private dateRange(dateStr?: string): { date: string; start: Date; end: Date } {
+    const clean =
+      dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
+        ? dateStr
+        : this.dateKey();
+    const [y, m, d] = clean.split('-').map(Number);
+    const start = new Date(y, m - 1, d, 0, 0, 0, 0);
+    const end = new Date(y, m - 1, d + 1, 0, 0, 0, 0);
+    return { date: clean, start, end };
+  }
+
+  /** Driver-focused summary: assigned active orders, today's completed deliveries, Cash vs UPI breakdown, and COD handover status. */
+  async getDriverSummary(branchId: string, driverId: string) {
+    const { date, start, end } = this.dateRange();
+
+    const [branch, driver, activeOrders, completedToday, settlement] =
+      await Promise.all([
+        this.prisma.branch.findUnique({
+          where: { id: branchId },
+          select: {
+            name: true,
+            phone: true,
+            googleMapsEnabled: true,
+            googleMapsRegion: true,
+            upiVpa: true,
+            upiPayeeName: true,
+            upiPaymentEnabled: true,
+            restaurant: { select: { name: true, currency: true } },
+          },
+        }),
+        this.prisma.user.findUnique({
+          where: { id: driverId },
+          select: { id: true, name: true, phone: true, email: true },
+        }),
+      this.prisma.order.findMany({
+        where: {
+          branchId,
+          type: 'DELIVERY',
+          driverId,
+          status: { not: 'CANCELLED' },
+          deliveryStatus: { in: ['ASSIGNED', 'PICKED_UP'] },
+        },
+        include: ORDER_INCLUDE,
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.order.findMany({
+        where: {
+          branchId,
+          type: 'DELIVERY',
+          driverId,
+          status: { not: 'CANCELLED' },
+          deliveryStatus: 'DELIVERED',
+          deliveredAt: { gte: start, lt: end },
+        },
+        include: ORDER_INCLUDE,
+        orderBy: { deliveredAt: 'desc' },
+      }),
+      this.prisma.driverCashSettlement.findUnique({
+        where: { branchId_driverId_date: { branchId, driverId, date } },
+        include: { collectedBy: { select: { id: true, name: true } } },
+      }),
+    ]);
+
+    const pendingCodToCollect = activeOrders.reduce((sum, o) => {
+      const paid = (o.payments ?? []).reduce((s, p) => s + Number(p.amount), 0);
+      return sum + Math.max(0, Number(o.totalAmount) - paid);
+    }, 0);
+
+    const cashCollectedToday = completedToday.reduce((sum, o) => {
+      const cash = (o.payments ?? [])
+        .filter((p) => p.method === 'CASH')
+        .reduce((s, p) => s + Number(p.amount), 0);
+      return sum + cash;
+    }, 0);
+
+    const upiCollectedToday = completedToday.reduce((sum, o) => {
+      const upi = (o.payments ?? [])
+        .filter((p) => p.method === 'UPI')
+        .reduce((s, p) => s + Number(p.amount), 0);
+      return sum + upi;
+    }, 0);
+
+    const cashRounded = Math.round(cashCollectedToday * 100) / 100;
+    const upiRounded = Math.round(upiCollectedToday * 100) / 100;
+    const totalRounded = Math.round((cashRounded + upiRounded) * 100) / 100;
+
+    return {
+      date,
+      branchName: branch?.name ?? '',
+      restaurantName: branch?.restaurant?.name ?? '',
+      currency: branch?.restaurant?.currency ?? 'INR',
+      driverName: driver?.name ?? 'Delivery Driver',
+      driverPhone: driver?.phone ?? null,
+      driverEmail: driver?.email ?? null,
+      activeOrders,
+      completedToday,
+      deliveredCountToday: completedToday.length,
+      pendingCodToCollect: Math.round(pendingCodToCollect * 100) / 100,
+      cashCollectedToday: cashRounded,
+      upiCollectedToday: upiRounded,
+      totalCollectedToday: totalRounded,
+      totalCodCashToHandOver: settlement ? 0 : cashRounded,
+      cashSettledToday: settlement
+        ? {
+            id: settlement.id,
+            cashAmount: Number(settlement.cashAmount),
+            upiAmount: Number(settlement.upiAmount),
+            settledAt: settlement.settledAt,
+            collectedByName: settlement.collectedBy.name,
+            notes: settlement.notes,
+          }
+        : null,
+      googleMapsEnabled: branch?.googleMapsEnabled ?? true,
+      googleMapsRegion: branch?.googleMapsRegion ?? null,
+      upiEnabled: branch?.upiPaymentEnabled ?? true,
+      upiVpa: branch?.upiVpa ?? null,
+      upiPayeeName: branch?.upiPayeeName ?? branch?.restaurant?.name ?? null,
+    };
+  }
+
+  async createDeliveryUpiQr(
+    branchId: string,
+    orderId: string,
+    actor?: Pick<SessionUser, 'id' | 'roleName'>,
+  ) {
+    const order = await this.getDelivery(branchId, orderId);
+    this.assertDriverOwnership(order, actor);
+    if (order.status === 'PAID') {
+      throw new BadRequestException('Order is already paid');
+    }
+
+    const [branch, existingPayments] = await Promise.all([
+      this.prisma.branch.findUnique({
+        where: { id: branchId },
+        select: {
+          upiVpa: true,
+          upiPayeeName: true,
+          upiPaymentEnabled: true,
+          restaurant: { select: { name: true, currency: true } },
+        },
+      }),
+      this.prisma.payment.findMany({
+        where: { orderId },
+        select: { amount: true },
+      }),
+    ]);
+    if (!branch?.upiPaymentEnabled) {
+      throw new BadRequestException('UPI payment is disabled in Settings');
+    }
+
+    const paidSum = existingPayments.reduce(
+      (s, p) => s + Number(p.amount),
+      0,
+    );
+    const remaining = Math.max(
+      0,
+      Math.round((Number(order.totalAmount) - paidSum) * 100) / 100,
+    );
+    const payeeName = branch.upiPayeeName || branch.restaurant.name;
+
+    if (this.gateway) {
+      return this.gateway.createDeliveryUpiOrder({
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        amount: remaining,
+        currency: branch.restaurant.currency,
+        upiVpa: branch.upiVpa,
+        payeeName,
+      });
+    }
+
+    const vpa = branch.upiVpa || 'merchant@razorpay';
+    const upiUri = `upi://pay?pa=${vpa}&pn=${encodeURIComponent(payeeName)}&am=${remaining.toFixed(2)}&cu=${branch.restaurant.currency || 'INR'}&tn=${encodeURIComponent(`Order #${order.orderNumber}`)}&tr=${order.id}`;
+    return {
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      amount: remaining,
+      upiUri,
+      upiVpa: branch.upiVpa,
+      payeeName,
+      razorpayEnabled: false,
+      isTestMode: false,
+    };
+  }
+
+  async emailDriverSummary(
+    branchId: string,
+    driverId: string,
+    toEmail: string,
+  ) {
+    const cleanEmail = (toEmail ?? '').trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      throw new BadRequestException('Enter a valid recipient email address');
+    }
+
+    const [driver, summary] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: driverId },
+        select: { name: true },
+      }),
+      this.getDriverSummary(branchId, driverId),
+    ]);
+
+    const driverName = driver?.name ?? 'Delivery Driver';
+    const subject = `End of Duty Report (${summary.date}) — ${driverName} · ${summary.branchName}`;
+    const lines = summary.completedToday.map((o) => {
+      const cash = (o.payments ?? [])
+        .filter((p) => p.method === 'CASH')
+        .reduce((s, p) => s + Number(p.amount), 0);
+      const upi = (o.payments ?? [])
+        .filter((p) => p.method === 'UPI')
+        .reduce((s, p) => s + Number(p.amount), 0);
+      const mode = cash > 0 && upi > 0 ? 'CASH + UPI' : upi > 0 ? 'UPI' : cash > 0 ? 'CASH' : 'PREPAID';
+      return `#${o.orderNumber} | ${o.guestName ?? 'Guest'} | ${mode} | ${summary.currency} ${Number(o.totalAmount).toFixed(2)}`;
+    });
+
+    const text = [
+      `${summary.restaurantName} (${summary.branchName})`,
+      `End of Duty Delivery Collection Report — ${summary.date}`,
+      `Driver: ${driverName}`,
+      ``,
+      `Delivered Orders: ${summary.deliveredCountToday}`,
+      `Cash Collected: ${summary.currency} ${summary.cashCollectedToday.toFixed(2)}`,
+      `UPI Collected: ${summary.currency} ${summary.upiCollectedToday.toFixed(2)}`,
+      `Total Collection: ${summary.currency} ${summary.totalCollectedToday.toFixed(2)}`,
+      summary.cashSettledToday
+        ? `Cash Status: Settled (${summary.cashSettledToday.collectedByName})`
+        : `Cash to Hand Over: ${summary.currency} ${summary.cashCollectedToday.toFixed(2)}`,
+      ``,
+      `Orders:`,
+      ...(lines.length > 0 ? lines : ['No deliveries completed today.']),
+    ].join('\n');
+
+    await this.messaging.sendEmail(branchId, {
+      to: cleanEmail,
+      subject,
+      text,
+    });
+    return { ok: true };
+  }
+
+  async getBranchDriverCollections(branchId: string, dateStr?: string) {
+    const { date, start, end } = this.dateRange(dateStr);
+
+    const [drivers, deliveredOrders, settlements] = await Promise.all([
+      this.listDrivers(branchId),
+      this.prisma.order.findMany({
+        where: {
+          branchId,
+          type: 'DELIVERY',
+          status: { not: 'CANCELLED' },
+          deliveryStatus: 'DELIVERED',
+          deliveredAt: { gte: start, lt: end },
+          driverId: { not: null },
+        },
+        include: ORDER_INCLUDE,
+        orderBy: { deliveredAt: 'desc' },
+      }),
+      this.prisma.driverCashSettlement.findMany({
+        where: { branchId, date },
+        include: {
+          driver: { select: { id: true, name: true } },
+          collectedBy: { select: { id: true, name: true } },
+        },
+      }),
+    ]);
+
+    const settlementByDriver = new Map(
+      settlements.map((s) => [s.driverId, s]),
+    );
+    const driverMap = new Map<
+      string,
+      { id: string; name: string; orders: typeof deliveredOrders }
+    >();
+
+    for (const d of drivers) {
+      driverMap.set(d.id, { id: d.id, name: d.name, orders: [] });
+    }
+    for (const o of deliveredOrders) {
+      if (!o.driverId) continue;
+      if (!driverMap.has(o.driverId)) {
+        driverMap.set(o.driverId, {
+          id: o.driverId,
+          name: o.driver?.name ?? 'Driver',
+          orders: [],
+        });
+      }
+      driverMap.get(o.driverId)!.orders.push(o);
+    }
+
+    const rows = Array.from(driverMap.values()).map((entry) => {
+      const cashCollected = entry.orders.reduce((sum, o) => {
+        const cash = (o.payments ?? [])
+          .filter((p) => p.method === 'CASH')
+          .reduce((s, p) => s + Number(p.amount), 0);
+        return sum + cash;
+      }, 0);
+      const upiCollected = entry.orders.reduce((sum, o) => {
+        const upi = (o.payments ?? [])
+          .filter((p) => p.method === 'UPI')
+          .reduce((s, p) => s + Number(p.amount), 0);
+        return sum + upi;
+      }, 0);
+      const cashRounded = Math.round(cashCollected * 100) / 100;
+      const upiRounded = Math.round(upiCollected * 100) / 100;
+      const settlement = settlementByDriver.get(entry.id);
+
+      return {
+        driverId: entry.id,
+        driverName: entry.name,
+        deliveredCount: entry.orders.length,
+        cashCollected: cashRounded,
+        upiCollected: upiRounded,
+        totalCollected: Math.round((cashRounded + upiRounded) * 100) / 100,
+        orders: entry.orders,
+        settlement: settlement
+          ? {
+              id: settlement.id,
+              cashAmount: Number(settlement.cashAmount),
+              upiAmount: Number(settlement.upiAmount),
+              settledAt: settlement.settledAt,
+              collectedByName: settlement.collectedBy.name,
+              notes: settlement.notes,
+            }
+          : null,
+      };
+    });
+
+    return { date, drivers: rows };
+  }
+
+  async settleDriverCash(
+    branchId: string,
+    driverId: string,
+    dateStr: string | undefined,
+    collectedById: string,
+    notes?: string,
+  ) {
+    const { date } = this.dateRange(dateStr);
+    const existing = await this.prisma.driverCashSettlement.findUnique({
+      where: { branchId_driverId_date: { branchId, driverId, date } },
+    });
+    if (existing) {
+      throw new BadRequestException(
+        'Cash for this driver on this date is already settled',
+      );
+    }
+
+    const collections = await this.getBranchDriverCollections(branchId, date);
+    const row = collections.drivers.find((d) => d.driverId === driverId);
+    if (!row) {
+      throw new NotFoundException('Driver not found for this branch');
+    }
+
+    return this.prisma.driverCashSettlement.create({
+      data: {
+        branchId,
+        driverId,
+        collectedById,
+        date,
+        cashAmount: row.cashCollected,
+        upiAmount: row.upiCollected,
+        notes: notes?.trim() || null,
+      },
+      include: {
+        collectedBy: { select: { id: true, name: true } },
+      },
+    });
+  }
+
   /** Active deliveries, or history (DELIVERED/FAILED) when history=true. */
   list(branchId: string, history = false) {
     return this.prisma.order.findMany({
@@ -201,7 +581,7 @@ export class DeliveryService {
     orderId: string,
     status: DeliveryStatusDto,
     actor?: Pick<SessionUser, 'id' | 'roleName'>,
-    collectCash?: boolean,
+    collectOption?: boolean | 'CASH' | 'UPI',
   ) {
     const order = await this.getDelivery(branchId, orderId);
     this.assertDriverOwnership(order, actor);
@@ -211,8 +591,15 @@ export class DeliveryService {
     if (status === 'PICKED_UP' && !order.driverId)
       throw new BadRequestException('Assign a driver first');
 
+    const collectMethod: 'CASH' | 'UPI' | undefined =
+      collectOption === 'UPI'
+        ? 'UPI'
+        : collectOption === 'CASH' || collectOption === true
+          ? 'CASH'
+          : undefined;
+
     let updated: any;
-    if (status === 'DELIVERED' && collectCash && order.status !== 'PAID') {
+    if (status === 'DELIVERED' && collectMethod && order.status !== 'PAID') {
       if (typeof this.prisma.$transaction === 'function') {
         updated = await this.prisma.$transaction(async (tx) => {
           const existingPayments = await tx.payment.findMany({
@@ -231,7 +618,7 @@ export class DeliveryService {
             await tx.payment.create({
               data: {
                 orderId,
-                method: 'CASH',
+                method: collectMethod,
                 amount: remaining,
                 createdById: actor?.id ?? null,
               },

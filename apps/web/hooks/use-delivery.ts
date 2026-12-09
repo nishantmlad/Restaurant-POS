@@ -47,6 +47,134 @@ export interface DeliveryZone {
   isActive: boolean;
 }
 
+export interface DriverCashSettlementInfo {
+  id: string;
+  cashAmount: number;
+  upiAmount: number;
+  settledAt: string;
+  collectedByName: string;
+  notes: string | null;
+}
+
+export interface DriverSummary {
+  date: string;
+  branchName: string;
+  restaurantName: string;
+  currency: string;
+  driverName: string;
+  driverPhone: string | null;
+  driverEmail: string | null;
+  activeOrders: DeliveryOrder[];
+  completedToday: DeliveryOrder[];
+  deliveredCountToday: number;
+  pendingCodToCollect: number;
+  cashCollectedToday: number;
+  upiCollectedToday: number;
+  totalCollectedToday: number;
+  totalCodCashToHandOver: number;
+  cashSettledToday: DriverCashSettlementInfo | null;
+  googleMapsEnabled: boolean;
+  googleMapsRegion: string | null;
+  upiEnabled: boolean;
+  upiVpa: string | null;
+  upiPayeeName: string | null;
+}
+
+export interface DriverCollectionRow {
+  driverId: string;
+  driverName: string;
+  deliveredCount: number;
+  cashCollected: number;
+  upiCollected: number;
+  totalCollected: number;
+  orders: DeliveryOrder[];
+  settlement: DriverCashSettlementInfo | null;
+}
+
+export interface BranchDriverCollections {
+  date: string;
+  drivers: DriverCollectionRow[];
+}
+
+export interface DeliveryUpiQrSession {
+  orderId: string;
+  orderNumber: string;
+  amount: number;
+  upiUri: string;
+  upiVpa: string | null;
+  payeeName: string;
+  razorpayOrderId?: string;
+  razorpayEnabled: boolean;
+  isTestMode: boolean;
+}
+
+export function buildGoogleMapsUrl(
+  address?: string | null,
+  pincode?: string | null,
+  region?: string | null,
+): string | null {
+  const parts = [address?.trim(), pincode?.trim(), region?.trim()].filter(
+    (p): p is string => Boolean(p && p.length > 0),
+  );
+  if (parts.length === 0) return null;
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(parts.join(", "))}&travelmode=driving`;
+}
+
+export function useDriverSummary(branchId: string | null) {
+  return useQuery({
+    queryKey: ["delivery-summary", branchId],
+    queryFn: () => api.get<DriverSummary>(`/delivery/my-summary?branchId=${branchId}`),
+    enabled: !!branchId,
+    refetchInterval: 10_000,
+  });
+}
+
+export function useDriverCollections(branchId: string | null, date?: string) {
+  return useQuery({
+    queryKey: ["delivery-collections", branchId, date ?? "today"],
+    queryFn: () =>
+      api.get<BranchDriverCollections>(
+        `/delivery/collections?branchId=${branchId}${date ? `&date=${encodeURIComponent(date)}` : ""}`,
+      ),
+    enabled: !!branchId,
+    refetchInterval: 15_000,
+  });
+}
+
+export function useSettleDriverCash(branchId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { driverId: string; date?: string; notes?: string }) =>
+      api.post(`/delivery/collections/${v.driverId}/settle?branchId=${branchId}`, {
+        date: v.date,
+        notes: v.notes,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["delivery-collections"] });
+      qc.invalidateQueries({ queryKey: ["delivery-summary"] });
+    },
+  });
+}
+
+export function useCreateDeliveryUpiQr(branchId: string | null) {
+  return useMutation({
+    mutationFn: (orderId: string) =>
+      api.post<DeliveryUpiQrSession>(
+        `/delivery/${orderId}/upi-qr?branchId=${branchId}`,
+        {},
+      ),
+  });
+}
+
+export function useEmailDriverSummary(branchId: string | null) {
+  return useMutation({
+    mutationFn: (toEmail: string) =>
+      api.post<{ ok: boolean }>(`/delivery/my-summary/email?branchId=${branchId}`, {
+        toEmail,
+      }),
+  });
+}
+
 export function useDeliveries(branchId: string | null, history: boolean) {
   return useQuery({
     queryKey: ["deliveries", branchId, history],
@@ -68,6 +196,8 @@ export function useDeliveryActions(branchId: string | null) {
   const qc = useQueryClient();
   const done = () => {
     qc.invalidateQueries({ queryKey: ["deliveries"] });
+    qc.invalidateQueries({ queryKey: ["delivery-summary"] });
+    qc.invalidateQueries({ queryKey: ["delivery-collections"] });
     qc.invalidateQueries({ queryKey: ["orders"] });
   };
   return {
@@ -77,10 +207,16 @@ export function useDeliveryActions(branchId: string | null) {
       onSuccess: done,
     }),
     setStatus: useMutation({
-      mutationFn: (v: { orderId: string; status: DeliveryStatus; collectCash?: boolean }) =>
+      mutationFn: (v: {
+        orderId: string;
+        status: DeliveryStatus;
+        collectCash?: boolean;
+        collectMethod?: "CASH" | "UPI";
+      }) =>
         api.patch(`/delivery/${v.orderId}/status?branchId=${branchId}`, {
           status: v.status,
           ...(v.collectCash !== undefined ? { collectCash: v.collectCash } : {}),
+          ...(v.collectMethod !== undefined ? { collectMethod: v.collectMethod } : {}),
         }),
       onSuccess: done,
     }),

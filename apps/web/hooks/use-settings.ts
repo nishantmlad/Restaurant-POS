@@ -64,6 +64,9 @@ export interface BranchSettings {
   dineInEnabled: boolean;
   takeawayEnabled: boolean;
   deliveryEnabled: boolean;
+  googleMapsEnabled: boolean;
+  googleMapsApiKey: string | null;
+  googleMapsRegion: string | null;
 }
 
 export function useSettings(branchId: string | null) {
@@ -89,6 +92,9 @@ export interface PosPaymentInfo {
   dineInEnabled: boolean;
   takeawayEnabled: boolean;
   deliveryEnabled: boolean;
+  googleMapsEnabled: boolean;
+  googleMapsApiKey: string | null;
+  googleMapsRegion: string | null;
 }
 
 export function usePosPaymentInfo(explicitBranchId?: string | null) {

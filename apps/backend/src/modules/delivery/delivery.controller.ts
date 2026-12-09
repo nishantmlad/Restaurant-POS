@@ -93,6 +93,68 @@ export class DeliveryController {
   }
 
   @Auth('delivery.manage')
+  @Get('my-summary')
+  async mySummary(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.delivery.getDriverSummary(branchId, u.id);
+  }
+
+  @Auth('delivery.manage')
+  @Post('my-summary/email')
+  async emailMySummary(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body() body: { toEmail: string },
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.delivery.emailDriverSummary(branchId, u.id, body.toEmail);
+  }
+
+  @Auth('delivery.manage')
+  @Get('collections')
+  async collections(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Query('date') date?: string,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.delivery.getBranchDriverCollections(branchId, date);
+  }
+
+  @Auth('delivery.manage')
+  @AuditAction('delivery.cash_settled', 'DriverCashSettlement')
+  @Post('collections/:driverId/settle')
+  async settleCollection(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('driverId') driverId: string,
+    @Body() body: { date?: string; notes?: string },
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.delivery.settleDriverCash(
+      branchId,
+      driverId,
+      body?.date,
+      u.id,
+      body?.notes,
+    );
+  }
+
+  @Auth('delivery.manage')
+  @Post(':orderId/upi-qr')
+  async createUpiQr(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('orderId') orderId: string,
+  ) {
+    await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    return this.delivery.createDeliveryUpiQr(branchId, orderId, u);
+  }
+
+  @Auth('delivery.manage')
   @Get()
   async list(
     @CurrentUser() u: SessionUser,
@@ -124,15 +186,22 @@ export class DeliveryController {
     @CurrentUser() u: SessionUser,
     @Query('branchId') branchId: string,
     @Param('orderId') orderId: string,
-    @Body() body: { status: DeliveryStatusDto; collectCash?: boolean },
+    @Body()
+    body: {
+      status: DeliveryStatusDto;
+      collectCash?: boolean;
+      collectMethod?: 'CASH' | 'UPI';
+    },
   ) {
     await this.branchAccess.assertAccess(u.restaurantId, branchId);
+    const collectMethod =
+      body.collectMethod ?? (body.collectCash ? 'CASH' : undefined);
     return this.delivery.setStatus(
       branchId,
       orderId,
       body.status,
       u,
-      body.collectCash,
+      collectMethod,
     );
   }
 }

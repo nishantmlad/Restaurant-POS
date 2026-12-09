@@ -1,7 +1,7 @@
 "use client";
 
 import { formatTokenLabel, type DeliveryTrackingStage } from "@nodedr-restaurant/types";
-import { ArrowLeft, Bike, Clock, RefreshCw, Store } from "lucide-react";
+import { ArrowLeft, Bike, Clock, Headphones, Phone, RefreshCw, Store } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -19,6 +19,7 @@ interface TrackingPayload {
   dailyToken: number | null;
   restaurantName: string;
   branchName: string;
+  branchPhone: string | null;
   logoUrl: string | null;
   stage: DeliveryTrackingStage;
   acceptance: string;
@@ -26,6 +27,7 @@ interface TrackingPayload {
   kitchenStatus: string | null;
   deliveryStatus: string | null;
   driverName: string | null;
+  driverPhone: string | null;
   zoneName: string | null;
   customerFirstName: string | null;
   cancelReason: string | null;
@@ -213,6 +215,29 @@ export default function TrackOrderPage() {
                     <span>
                       Zone: <strong className="text-foreground">{data.zoneName}</strong>
                     </span>
+                  )}
+                </div>
+              )}
+
+              {(data.branchPhone || data.driverPhone) && (
+                <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+                  {data.branchPhone && (
+                    <a
+                      href={`tel:${data.branchPhone}`}
+                      className="inline-flex flex-1 min-w-[140px] h-10 items-center justify-center gap-2 rounded-xl border border-border bg-secondary/40 px-3 text-xs font-semibold text-foreground hover:bg-secondary transition-colors"
+                    >
+                      <Headphones className="h-4 w-4 text-primary shrink-0" />
+                      <span>Call Support</span>
+                    </a>
+                  )}
+                  {data.driverPhone && (
+                    <a
+                      href={`tel:${data.driverPhone}`}
+                      className="inline-flex flex-1 min-w-[140px] h-10 items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300 transition-colors"
+                    >
+                      <Phone className="h-4 w-4 shrink-0" />
+                      <span>Call Delivery Boy</span>
+                    </a>
                   )}
                 </div>
               )}
