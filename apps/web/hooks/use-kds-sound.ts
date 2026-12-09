@@ -20,9 +20,10 @@ import { resolveWsUrl } from "@/lib/ws-url";
 // and the "turn on sound" button in components/kds/live-status.tsx. The
 // visual cue (a pulsing new ticket / the Incoming strip) does not depend on
 // sound at all.
-export function useKdsSound(branchId: string | null) {
+export function useKdsSound(branchId: string | null, overdueCount = 0) {
   const [muted] = useNotificationMute();
   const mutedRef = useRef(muted);
+  const prevOverdueRef = useRef(0);
   useEffect(() => {
     mutedRef.current = muted;
   }, [muted]);
@@ -48,4 +49,19 @@ export function useKdsSound(branchId: string | null) {
       socket.disconnect();
     };
   }, [branchId]);
+
+  // Escalate with an audible alert when new tickets become overdue, and repeat
+  // every 60s while overdue tickets remain unserved.
+  useEffect(() => {
+    if (overdueCount > prevOverdueRef.current && !mutedRef.current) {
+      playNotificationFeedback();
+    }
+    prevOverdueRef.current = overdueCount;
+
+    if (overdueCount <= 0) return;
+    const id = setInterval(() => {
+      if (!mutedRef.current) playNotificationFeedback();
+    }, 60_000);
+    return () => clearInterval(id);
+  }, [overdueCount]);
 }

@@ -190,6 +190,17 @@ export class KdsController {
   }
 
   @Auth('kds.manage')
+  @Post('tickets/:id/call-waiter')
+  async callWaiter(
+    @CurrentUser() user: SessionUser,
+    @Query('branchId') branchId: string,
+    @Param('id') id: string,
+  ) {
+    await this.branchAccess.assertAccess(user.restaurantId, branchId);
+    return this.kdsService.callWaiter(branchId, id);
+  }
+
+  @Auth('kds.manage')
   @Get('tickets/:id/kot')
   async kotHtml(
     @CurrentUser() user: SessionUser,

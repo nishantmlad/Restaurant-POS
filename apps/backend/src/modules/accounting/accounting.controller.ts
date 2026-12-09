@@ -144,4 +144,26 @@ export class AccountingController {
   ) {
     return this.accounting.branchOverview(u.restaurantId, from, to);
   }
+
+  @Auth('accounting.manage')
+  @Get('z-report')
+  async zReport(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Query('date') date?: string,
+  ) {
+    await this.access(u, branchId);
+    return this.accounting.zReport(branchId, date);
+  }
+
+  @Auth('accounting.manage')
+  @Post('z-report/email')
+  async emailZReport(
+    @CurrentUser() u: SessionUser,
+    @Query('branchId') branchId: string,
+    @Body() body: { date: string; toEmail: string },
+  ) {
+    await this.access(u, branchId);
+    return this.accounting.emailZReport(branchId, body.date, body.toEmail);
+  }
 }

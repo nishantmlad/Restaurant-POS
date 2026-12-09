@@ -13,6 +13,7 @@ import type {
   SessionUser,
 } from '@nodedr-restaurant/types';
 import { PrismaService } from '../../prisma/prisma.service';
+import { NotificationsService } from '../../notifications/notifications.service';
 import { RealtimeGateway } from '../../realtime/realtime.gateway';
 import { MessagingService } from '../messaging/messaging.service';
 import { buildDeliveryTrackingUrl } from '../orders/escpos-receipt';
@@ -55,6 +56,7 @@ export class DeliveryService {
     private readonly webhooks: WebhooksService,
     private readonly messaging: MessagingService,
     @Optional() private readonly gateway?: PaymentGatewayService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   // --- Zones ---------------------------------------------------------------
@@ -570,10 +572,24 @@ export class DeliveryService {
     });
     if (!driver)
       throw new BadRequestException('Driver not found for this branch');
-    return this.save(branchId, orderId, {
+    const updated = await this.save(branchId, orderId, {
       driverId,
       deliveryStatus: 'ASSIGNED',
     });
+
+    void this.notifications
+      ?.notifyUser(driverId, branchId, {
+        type: 'delivery.assigned',
+        title: `New delivery assigned: #${updated.orderNumber}`,
+        body: `${updated.guestName ?? 'Customer'}${updated.deliveryAddress ? ` · ${updated.deliveryAddress}` : ''}`,
+        entity: 'Order',
+        entityId: orderId,
+      })
+      .catch((err) => {
+        this.logger.warn(`Failed to notify driver ${driverId}: ${String(err)}`);
+      });
+
+    return updated;
   }
 
   async setStatus(

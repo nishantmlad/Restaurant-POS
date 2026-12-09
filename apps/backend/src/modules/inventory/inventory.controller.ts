@@ -137,6 +137,34 @@ export class InventoryController {
   }
 
   @Auth('inventory.manage')
+  @Get('expiring-batches')
+  async expiringBatches(
+    @CurrentUser() user: SessionUser,
+    @Query('branchId') branchId: string,
+    @Query('days') days?: string,
+  ) {
+    await this.branchAccess.assertAccess(user.restaurantId, branchId);
+    return this.inventoryService.listExpiringBatches(
+      branchId,
+      days ? Number(days) || 3 : 3,
+    );
+  }
+
+  @Auth('inventory.manage')
+  @Post('alerts/send')
+  async sendAlerts(
+    @CurrentUser() user: SessionUser,
+    @Query('branchId') branchId: string,
+    @Query('days') days?: string,
+  ) {
+    await this.branchAccess.assertAccess(user.restaurantId, branchId);
+    return this.inventoryService.sendBranchStockAndExpiryAlerts(
+      branchId,
+      days ? Number(days) || 3 : 3,
+    );
+  }
+
+  @Auth('inventory.manage')
   @Post('ingredients/:id/adjust')
   @UsePipes(new ZodValidationPipe(stockAdjustmentSchema))
   async adjustStock(

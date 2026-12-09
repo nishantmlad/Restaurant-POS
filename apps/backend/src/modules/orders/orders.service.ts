@@ -2629,17 +2629,30 @@ export class OrdersService {
     // have no table and therefore no assigned waiter to notify, which is
     // exactly the "skip silently if not set" case.
     const assignedWaiterId = kot.order.table?.assignedWaiterId;
-    if (target === 'READY' && assignedWaiterId) {
+    if (target === 'READY') {
+      const readyPayload = {
+        type: 'order.ready',
+        title: 'Order ready',
+        body: kot.order.table
+          ? `Order ${kot.order.orderNumber} — Table ${kot.order.table.number} is ready to serve`
+          : `Order ${kot.order.orderNumber} is ready for pickup`,
+        entity: 'Order',
+        entityId: kot.order.id,
+      };
       try {
-        await this.notifications.notifyUser(assignedWaiterId, branchId, {
-          type: 'order.ready',
-          title: 'Order ready',
-          body: kot.order.table
-            ? `Order ${kot.order.orderNumber} — Table ${kot.order.table.number} is ready to serve`
-            : `Order ${kot.order.orderNumber} is ready to serve`,
-          entity: 'Order',
-          entityId: kot.order.id,
-        });
+        if (assignedWaiterId) {
+          await this.notifications.notifyUser(
+            assignedWaiterId,
+            branchId,
+            readyPayload,
+          );
+        } else {
+          await this.notifications.notifyByPermission(
+            branchId,
+            'orders.create',
+            readyPayload,
+          );
+        }
       } catch (err) {
         this.logger.warn(
           `Failed to send order.ready notification for order ${kot.order.id}: ${err instanceof Error ? err.message : String(err)}`,

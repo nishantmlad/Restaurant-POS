@@ -2,8 +2,11 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import type { Prisma } from '@prisma/client';
 import type {
   IngredientDto,
@@ -14,6 +17,7 @@ import type {
 import { PrismaService } from '../../prisma/prisma.service';
 import { round2 } from '../../common/money';
 import { NotificationsService } from '../../notifications/notifications.service';
+import { MessagingService } from '../messaging/messaging.service';
 import { StockService } from './stock.service';
 import { planStockUsage, type PlanItem, type StockPlan } from './stock-plan';
 
@@ -21,10 +25,13 @@ type Tx = Prisma.TransactionClient;
 
 @Injectable()
 export class InventoryService {
+  private readonly logger = new Logger(InventoryService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly stockService: StockService,
     private readonly notifications: NotificationsService,
+    @Optional() private readonly messaging?: MessagingService,
   ) {}
 
   // --- Ingredients ----------------------------------------------------------
@@ -386,8 +393,205 @@ export class InventoryService {
               entityId: ing.id,
             },
           );
+          void this.dispatchBranchAlertMessages(branchId, title, body);
         }
       }
+    }
+  }
+
+  private async dispatchBranchAlertMessages(
+    branchId: string,
+    subject: string,
+    message: string,
+  ): Promise<{ emailsSent: number; whatsappSent: number }> {
+    if (!this.messaging) return { emailsSent: 0, whatsappSent: 0 };
+    try {
+      const status = await this.messaging.getStatus(branchId);
+      if (!status.emailEnabled && !status.whatsappEnabled) {
+        return { emailsSent: 0, whatsappSent: 0 };
+      }
+
+      const recipients = await this.prisma.user.findMany({
+        where: {
+          isActive: true,
+          branches: { some: { branchId } },
+          role: {
+            permissions: {
+              some: { permission: { key: 'inventory.manage' } },
+            },
+          },
+        },
+        select: { email: true, phone: true },
+      });
+
+      let emailsSent = 0;
+      let whatsappSent = 0;
+
+      if (status.emailEnabled) {
+        const emails = [
+          ...new Set(
+            recipients
+              .map((r) => r.email?.trim())
+              .filter((e): e is string => Boolean(e && e.includes('@'))),
+          ),
+        ];
+        if (emails.length > 0) {
+          const out = await this.messaging.sendEmailBatch(
+            branchId,
+            emails.map((to) => ({ to, subject, text: message })),
+          );
+          emailsSent = out.sent;
+        }
+      }
+
+      if (status.whatsappEnabled) {
+        const phones = [
+          ...new Set(
+            recipients
+              .map((r) => r.phone?.trim())
+              .filter((p): p is string => Boolean(p && p.replace(/\D/g, '').length >= 6)),
+          ),
+        ];
+        for (const to of phones) {
+          try {
+            await this.messaging.sendWhatsApp(branchId, { to, message });
+            whatsappSent += 1;
+          } catch (err) {
+            this.logger.warn(
+              `Failed WhatsApp inventory alert to ${to}: ${String(err)}`,
+            );
+          }
+        }
+      }
+
+      return { emailsSent, whatsappSent };
+    } catch (err) {
+      this.logger.warn(
+        `dispatchBranchAlertMessages(${branchId}) failed: ${String(err)}`,
+      );
+      return { emailsSent: 0, whatsappSent: 0 };
+    }
+  }
+
+  async listExpiringBatches(branchId: string, daysAhead = 3) {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() + Math.max(0, daysAhead));
+    return this.prisma.stockBatch.findMany({
+      where: {
+        branchId,
+        quantityRemaining: { gt: 0 },
+        expiryDate: { not: null, lte: cutoff },
+      },
+      include: {
+        ingredient: { select: { id: true, name: true, unit: true } },
+      },
+      orderBy: { expiryDate: 'asc' },
+    });
+  }
+
+  async sendBranchStockAndExpiryAlerts(
+    branchId: string,
+    daysAhead = 3,
+  ) {
+    const [branch, lowStock, expiring] = await Promise.all([
+      this.prisma.branch.findUnique({
+        where: { id: branchId },
+        select: { name: true, restaurant: { select: { name: true } } },
+      }),
+      this.lowStockIngredients(branchId),
+      this.listExpiringBatches(branchId, daysAhead),
+    ]);
+
+    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60_000);
+    for (const batch of expiring) {
+      const expStr = batch.expiryDate
+        ? batch.expiryDate.toISOString().slice(0, 10)
+        : '';
+      const isExpired =
+        batch.expiryDate !== null && batch.expiryDate.getTime() <= Date.now();
+      const title = isExpired
+        ? `Expired batch: ${batch.ingredient.name} (${batch.batchNumber})`
+        : `Expiring soon: ${batch.ingredient.name} (${batch.batchNumber})`;
+      const body = `${Number(batch.quantityRemaining)} ${batch.ingredient.unit} ${isExpired ? 'expired on' : 'expires on'} ${expStr}.`;
+
+      const existing = await this.prisma.notification.findFirst({
+        where: {
+          branchId,
+          entity: 'Ingredient',
+          entityId: batch.ingredientId,
+          type: 'INVENTORY_EXPIRY_ALERT',
+          createdAt: { gte: oneDayAgo },
+          readAt: null,
+        },
+      });
+      if (!existing) {
+        await this.notifications.notifyByPermission(branchId, 'inventory.manage', {
+          type: 'INVENTORY_EXPIRY_ALERT',
+          title,
+          body,
+          entity: 'Ingredient',
+          entityId: batch.ingredientId,
+        });
+      }
+    }
+
+    if (lowStock.length === 0 && expiring.length === 0) {
+      return {
+        lowStockCount: 0,
+        expiringCount: 0,
+        emailsSent: 0,
+        whatsappSent: 0,
+      };
+    }
+
+    const lines: string[] = [
+      `${branch?.restaurant?.name ?? 'Restaurant'} (${branch?.name ?? 'Branch'}) — Inventory Alerts`,
+    ];
+    if (lowStock.length > 0) {
+      lines.push('', `LOW STOCK (${lowStock.length}):`);
+      for (const i of lowStock) {
+        lines.push(
+          `• ${i.name}: ${Number(i.currentStock)} ${i.unit} left (min ${Number(i.reorderLevel)} ${i.unit})`,
+        );
+      }
+    }
+    if (expiring.length > 0) {
+      lines.push('', `EXPIRING / EXPIRED BATCHES (${expiring.length}):`);
+      for (const b of expiring) {
+        const expStr = b.expiryDate ? b.expiryDate.toISOString().slice(0, 10) : '';
+        const expired = b.expiryDate && b.expiryDate.getTime() <= Date.now();
+        lines.push(
+          `• ${b.ingredient.name} [${b.batchNumber}]: ${Number(b.quantityRemaining)} ${b.ingredient.unit} (${expired ? 'EXPIRED' : 'expires'} ${expStr})`,
+        );
+      }
+    }
+
+    const subject = `Inventory Alert (${branch?.name ?? 'Branch'}): ${lowStock.length} low stock, ${expiring.length} expiring`;
+    const dispatched = await this.dispatchBranchAlertMessages(
+      branchId,
+      subject,
+      lines.join('\n'),
+    );
+
+    return {
+      lowStockCount: lowStock.length,
+      expiringCount: expiring.length,
+      ...dispatched,
+    };
+  }
+
+  @Cron(CronExpression.EVERY_DAY_AT_8AM)
+  async runDailyExpiryAndLowStockAlerts() {
+    const branches = await this.prisma.branch.findMany({
+      where: { isActive: true },
+      select: { id: true },
+    });
+    for (const b of branches) {
+      await this.sendBranchStockAndExpiryAlerts(b.id, 3).catch((err) => {
+        this.logger.warn(
+          `Daily inventory alert failed for branch ${b.id}: ${String(err)}`,
+        );
+      });
     }
   }
 

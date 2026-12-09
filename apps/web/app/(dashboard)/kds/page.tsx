@@ -1,7 +1,7 @@
 "use client";
 
 import type { KotStatusDto } from "@nodedr-restaurant/types";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { BranchNotice } from "@/components/layout/branch-notice";
 import { PerformanceWidget } from "@/components/kds/performance-widget";
 import { IncomingOrderCard } from "@/components/kds/incoming-order-card";
@@ -12,12 +12,18 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { hasPermission, useCurrentUser } from "@/hooks/use-auth";
 import { useBranch } from "@/hooks/use-branch";
 import { useKdsSound } from "@/hooks/use-kds-sound";
-import { useKdsIncoming, useKdsStations, useKdsTickets, type KotTicket } from "@/hooks/use-kds";
+import {
+  getTicketTargetMinutes,
+  useKdsIncoming,
+  useKdsStations,
+  useKdsTickets,
+  type KotTicket,
+} from "@/hooks/use-kds";
 import { useKdsStationPreference } from "@/hooks/use-kds-station";
 import { installAudioUnlock } from "@/lib/audio-unlock";
 import { resolveStation } from "@/lib/kds-station";
 import { cn } from "@/lib/utils";
-import { Tv } from "lucide-react";
+import { AlertTriangle, Tv } from "lucide-react";
 
 const COLUMNS: { status: KotStatusDto; label: string }[] = [
   { status: "NEW", label: "New" },
@@ -38,7 +44,19 @@ export default function KdsPage() {
   const canFetch = pref.ready && ready;
   const tickets = useKdsTickets(branchId, activeStation, canFetch);
   const incoming = useKdsIncoming(branchId, canAnswer);
-  useKdsSound(branchId);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+
+  const overdueCount = (tickets.data ?? []).filter((t) => {
+    if (t.status === "READY" || t.status === "SERVED") return false;
+    const elapsed = Math.floor((nowMs - new Date(t.createdAt).getTime()) / 60_000);
+    return elapsed >= getTicketTargetMinutes(t);
+  }).length;
+
+  useKdsSound(branchId, overdueCount);
   useEffect(() => installAudioUnlock(), []);
 
   const byStatus = (status: KotStatusDto): KotTicket[] =>
@@ -103,6 +121,18 @@ export default function KdsPage() {
       )}
 
       <BranchNotice />
+
+      {overdueCount > 0 && (
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-xl border border-destructive/50 bg-destructive/10 px-4 py-2.5 text-sm font-semibold text-destructive"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span>
+            {overdueCount} {overdueCount === 1 ? "ticket is" : "tickets are"} overdue — prep time exceeded
+          </span>
+        </div>
+      )}
 
       {pendingOrders.length > 0 && (
         <section aria-label="Incoming orders" className="flex flex-col gap-2">

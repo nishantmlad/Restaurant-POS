@@ -32,8 +32,22 @@ export interface KotTicket {
       quantity: number;
       kitchenNote: string | null;
       modifiers: { nameSnapshot: string }[];
+      menuItem?: { prepTimeMinutes?: number | null } | null;
     };
   }[];
+}
+
+const DEFAULT_PREP_MINUTES = 15;
+
+export function getTicketTargetMinutes(ticket: KotTicket): number {
+  let maxMinutes = 0;
+  for (const item of ticket.items) {
+    const m = item.orderItem.menuItem?.prepTimeMinutes;
+    if (typeof m === "number" && m > maxMinutes) {
+      maxMinutes = m;
+    }
+  }
+  return maxMinutes > 0 ? maxMinutes : DEFAULT_PREP_MINUTES;
 }
 
 export function useKdsStations(branchId: string | null) {
@@ -195,5 +209,12 @@ export function useKitchenPerformance(branchId: string | null) {
     queryFn: () => api.get<KitchenPerformanceRow[]>(`/kds/performance?branchId=${branchId}`),
     enabled: !!branchId,
     refetchInterval: 60_000,
+  });
+}
+
+export function useCallWaiterFromKot(branchId: string | null) {
+  return useMutation({
+    mutationFn: (kotId: string) =>
+      api.post<{ ok: boolean }>(`/kds/tickets/${kotId}/call-waiter?branchId=${branchId}`, {}),
   });
 }

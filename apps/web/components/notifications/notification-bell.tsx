@@ -4,6 +4,7 @@ import { Bell, CheckCheck, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { io } from "socket.io-client";
+import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -13,6 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { hasPermission, useCurrentUser } from "@/hooks/use-auth";
 import { useBranch } from "@/hooks/use-branch";
 import { useNotificationMute } from "@/hooks/use-notification-mute";
 import {
@@ -50,6 +52,8 @@ function timeAgo(iso: string): string {
 export function NotificationBell() {
   const router = useRouter();
   const { branchId } = useBranch();
+  const { data: me } = useCurrentUser();
+  const user = me?.user;
   const queryClient = useQueryClient();
   const { data } = useNotifications();
   const markRead = useMarkNotificationRead();
@@ -74,11 +78,22 @@ export function NotificationBell() {
 
     const socket = io(resolveWsUrl(), { query: { branchId }, withCredentials: true });
 
-    socket.on("notification.created", () => {
+    socket.on("notification.created", (payload?: { type?: string; title?: string; body?: string }) => {
       // The refresh below will list this one; remember its id (via the poll
       // effect) as already announced by skipping it there.
       socketAnnounce.pending += 1;
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      if (payload?.type === "delivery.assigned") {
+        queryClient.invalidateQueries({ queryKey: ["delivery-summary"] });
+        queryClient.invalidateQueries({ queryKey: ["deliveries"] });
+        if (payload.title) {
+          toast.info(payload.title, { description: payload.body });
+        }
+      } else if (payload?.type === "order.ready" && payload.title) {
+        toast.success(payload.title, { description: payload.body });
+      } else if (payload?.type === "waiter.call" && payload.title) {
+        toast.warning(payload.title, { description: payload.body });
+      }
       if (!mutedRef.current) playNotificationFeedback();
     });
 
@@ -112,6 +127,14 @@ export function NotificationBell() {
 
   const handleSelect = (notification: NotificationEntry) => {
     if (!notification.readAt) markRead.mutate(notification.id);
+    if (
+      user?.roleName === "DELIVERY_STAFF" ||
+      (notification.type === "delivery.assigned" && !hasPermission(user, "orders.view"))
+    ) {
+      queryClient.invalidateQueries({ queryKey: ["delivery-summary"] });
+      router.push("/delivery");
+      return;
+    }
     if (
       (notification.entity === "Order" || notification.entity === "Reservation") &&
       notification.entityId

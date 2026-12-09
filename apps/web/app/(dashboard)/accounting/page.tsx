@@ -20,10 +20,11 @@ import { ApiError } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { BalanceSheetTab, BankTab, BudgetsTab } from "@/components/accounting/finance-tabs";
+import { ZReportTab } from "@/components/accounting/z-report-tab";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong");
-const TABS = ["expenses", "cash close", "profit & loss", "balance sheet", "budgets", "bank", "gst", "branches"] as const;
+const TABS = ["expenses", "cash close", "z-report", "profit & loss", "balance sheet", "budgets", "bank", "gst", "branches"] as const;
 type Tab = (typeof TABS)[number];
 
 function monthRange() {
@@ -317,6 +318,7 @@ export default function AccountingPage() {
       </div>
       {tab === "expenses" && <Expenses branchId={branchId} />}
       {tab === "cash close" && <CashClose branchId={branchId} />}
+      {tab === "z-report" && <ZReportTab branchId={branchId} />}
       {tab === "profit & loss" && <ProfitLossTab branchId={branchId} />}
       {tab === "balance sheet" && <BalanceSheetTab branchId={branchId} />}
       {tab === "budgets" && <BudgetsTab branchId={branchId} />}

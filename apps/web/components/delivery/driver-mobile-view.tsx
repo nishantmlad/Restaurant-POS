@@ -501,9 +501,9 @@ function EndOfDutyReportDialog({
     win.document.write(`
       <html><head><title>End of Duty Report - ${summary.driverName}</title>
       <style>
-        @page { margin: 3mm; }
+        @page { size: 80mm auto; margin: 0; }
         * { box-sizing: border-box; color: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        body { font-family: Arial, Helvetica, sans-serif; padding: 4px 6px 16px; color: #000; max-width: 72mm; margin: 0 auto; font-size: 13px; font-weight: 500; line-height: 1.45; }
+        body { font-family: Arial, Helvetica, sans-serif; padding: 3mm 4mm 6mm; color: #000; width: 80mm; max-width: 100%; margin: 0 auto; font-size: 13px; font-weight: 500; line-height: 1.4; }
         .center { text-align: center; }
         .title { font-size: 18px; font-weight: 800; margin: 0; }
         .sub { font-size: 13px; font-weight: 600; margin: 3px 0; }

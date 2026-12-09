@@ -200,12 +200,46 @@ export function useIngredients(branchId: string | null) {
   });
 }
 
+export interface ExpiringBatch {
+  id: string;
+  batchNumber: string;
+  quantityRemaining: string;
+  expiryDate: string;
+  ingredient: { id: string; name: string; unit: string };
+}
+
 export function useLowStockIngredients(branchId: string | null) {
   return useQuery({
     queryKey: ["inventory", "ingredients", branchId, "low-stock"],
     queryFn: () =>
       api.get<Ingredient[]>(`/inventory/ingredients/low-stock?branchId=${branchId}`),
     enabled: !!branchId,
+  });
+}
+
+export function useExpiringBatches(branchId: string | null, days = 3) {
+  return useQuery({
+    queryKey: ["inventory", "expiring-batches", branchId, days],
+    queryFn: () =>
+      api.get<ExpiringBatch[]>(`/inventory/expiring-batches?branchId=${branchId}&days=${days}`),
+    enabled: !!branchId,
+  });
+}
+
+export function useSendInventoryAlerts(branchId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (days: number = 3) =>
+      api.post<{
+        lowStockCount: number;
+        expiringCount: number;
+        emailsSent: number;
+        whatsappSent: number;
+      }>(`/inventory/alerts/send?branchId=${branchId}&days=${days}`, {}),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["notifications"] });
+      qc.invalidateQueries({ queryKey: ["inventory", "expiring-batches", branchId] });
+    },
   });
 }
 

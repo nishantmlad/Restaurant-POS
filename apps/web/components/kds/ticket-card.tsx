@@ -3,7 +3,7 @@
 import { formatTokenLabel } from "@nodedr-restaurant/types";
 import { ApiError } from "@/lib/api";
 import { openKdsTicketPrint } from "@/lib/print";
-import { Flame, Globe, Printer, Star, Timer, X } from "lucide-react";
+import { BellRing, Flame, Globe, Printer, Star, Timer, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { StatusNote, useNoteToast } from "@/components/ui/status-note";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,9 @@ import { ContactDetailsDialog } from "@/components/contact-details-dialog";
 import { ReasonDialog } from "@/components/orders/reason-dialog";
 import { hasPermission, useCurrentUser } from "@/hooks/use-auth";
 import {
+  getTicketTargetMinutes,
   NEXT_STATUS,
+  useCallWaiterFromKot,
   useRejectKot,
   useReprintKot,
   useSetKotPriority,
@@ -58,9 +60,14 @@ export function TicketCard({ ticket, branchId }: { ticket: KotTicket; branchId: 
   const updateStatus = useUpdateKotStatus(branchId);
   const setPriority = useSetKotPriority(branchId);
   const reprint = useReprintKot(branchId);
+  const callWaiter = useCallWaiterFromKot(branchId);
   const { note, clear: clearNote, toast } = useNoteToast();
   const nextStatus = NEXT_STATUS[ticket.status];
-  const isLate = elapsed >= 15;
+  const targetMinutes = getTicketTargetMinutes(ticket);
+  const isPrepActive = ticket.status !== "READY" && ticket.status !== "SERVED";
+  const isOverdue = isPrepActive && elapsed >= targetMinutes;
+  const isDueSoon =
+    isPrepActive && !isOverdue && elapsed >= Math.ceil(targetMinutes * 0.8);
   const isFresh = ticket.status === "NEW" && elapsed < FRESH_MINUTES;
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
@@ -77,8 +84,11 @@ export function TicketCard({ ticket, branchId }: { ticket: KotTicket; branchId: 
     <Card
       className={cn(
         "flex shrink-0 flex-col gap-3 p-3 sm:p-3.5",
-        (isLate || ticket.isPriority) && "border-warning/50 ring-1 ring-warning/30",
-        isFresh && "border-primary ring-2 ring-primary/40 motion-safe:animate-pulse",
+        isOverdue
+          ? "border-destructive ring-2 ring-destructive/50 bg-destructive/5"
+          : (isDueSoon || ticket.isPriority) &&
+              "border-warning/60 ring-1 ring-warning/40",
+        isFresh && !isOverdue && "border-primary ring-2 ring-primary/40 motion-safe:animate-pulse",
       )}
     >
       <StatusNote note={note} onClear={clearNote} />
@@ -135,12 +145,19 @@ export function TicketCard({ ticket, branchId }: { ticket: KotTicket; branchId: 
         </div>
         <div
           className={cn(
-            "flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium tabular-nums",
-            isLate ? "bg-warning/15 text-warning" : "bg-secondary text-muted-foreground",
+            "flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold tabular-nums",
+            isOverdue
+              ? "bg-destructive text-destructive-foreground motion-safe:animate-pulse"
+              : isDueSoon
+                ? "bg-warning/20 text-warning"
+                : "bg-secondary text-muted-foreground",
           )}
+          title={`Target prep time: ${targetMinutes}m`}
         >
           <Timer className="h-3 w-3" />
-          {elapsed}m
+          {isOverdue
+            ? `OVERDUE +${elapsed - targetMinutes}m`
+            : `${elapsed}/${targetMinutes}m`}
         </div>
       </button>
 
@@ -201,6 +218,25 @@ export function TicketCard({ ticket, branchId }: { ticket: KotTicket; branchId: 
           >
             <X className="h-4 w-4" aria-hidden />
             <span>Reject</span>
+          </Button>
+        )}
+        {(ticket.status === "PREPARING" || ticket.status === "READY") && (
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-10 w-10 shrink-0 border-amber-500/40 text-amber-700 hover:bg-amber-500/10 dark:text-amber-300"
+            title="Call Waiter / Floor Staff"
+            aria-label={`Call waiter for order ${ticket.order.orderNumber}`}
+            disabled={callWaiter.isPending}
+            onClick={() =>
+              callWaiter.mutate(ticket.id, {
+                onSuccess: () => toast.success("Waiter / floor staff notified"),
+                onError: (err) =>
+                  toast.error(err instanceof ApiError ? err.message : "Could not notify waiter"),
+              })
+            }
+          >
+            <BellRing className="h-4 w-4" />
           </Button>
         )}
         <Button

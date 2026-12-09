@@ -53,6 +53,65 @@ export interface BranchRow {
   inventoryValue: number;
 }
 
+export interface ZReportData {
+  date: string;
+  branch: {
+    restaurantName: string;
+    currency: string;
+    name: string;
+    address: string | null;
+    phone: string | null;
+    taxNumber: string | null;
+  };
+  ordersSummary: {
+    paidCount: number;
+    cancelledCount: number;
+    grossSales: number;
+    discounts: number;
+    taxCollected: number;
+    tips: number;
+  };
+  paymentBreakdown: {
+    method: string;
+    count: number;
+    gross: number;
+    refunds: number;
+    net: number;
+  }[];
+  totalPaymentsGross: number;
+  totalRefunds: number;
+  totalPaymentsNet: number;
+  cashDrawer: {
+    isClosed: boolean;
+    openingFloat: number;
+    cashSales: number;
+    cashExpenses: number;
+    expectedCash: number;
+    countedCash: number | null;
+    variance: number | null;
+    note: string | null;
+    closedByName: string | null;
+    closedAt: string | null;
+  };
+  driverReconciliation: {
+    drivers: {
+      driverId: string;
+      driverName: string;
+      deliveredCount: number;
+      cashCollected: number;
+      upiCollected: number;
+      totalCollected: number;
+      settled: boolean;
+      collectedByName: string | null;
+      settledAt: string | null;
+    }[];
+    totalDriverCash: number;
+    totalDriverUpi: number;
+    pendingDriverCashHandover: number;
+  };
+  gst: GstReport;
+}
+
 const q = (b: string | null) => `branchId=${b}`;
 
 export function useExpenses(branchId: string | null, from: string, to: string) {
@@ -95,6 +154,21 @@ export function useBranchOverview(from: string, to: string) {
   return useQuery({
     queryKey: ["acct", "branches", from, to],
     queryFn: () => api.get<BranchRow[]>(`/accounting/branches?from=${from}&to=${to}`),
+  });
+}
+
+export function useZReport(branchId: string | null, date: string) {
+  return useQuery({
+    queryKey: ["acct", "z-report", branchId, date],
+    queryFn: () => api.get<ZReportData>(`/accounting/z-report?${q(branchId)}&date=${date}`),
+    enabled: !!branchId,
+  });
+}
+
+export function useEmailZReport(branchId: string | null) {
+  return useMutation({
+    mutationFn: (dto: { date: string; toEmail: string }) =>
+      api.post<{ ok: boolean }>(`/accounting/z-report/email?${q(branchId)}`, dto),
   });
 }
 

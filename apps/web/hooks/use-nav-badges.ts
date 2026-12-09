@@ -2,6 +2,7 @@
 
 import { useBranch } from "@/hooks/use-branch";
 import { hasPermission, useCurrentUser } from "@/hooks/use-auth";
+import { useDeliveries } from "@/hooks/use-delivery";
 import { useLowStockIngredients } from "@/hooks/use-inventory";
 import { useNotifications } from "@/hooks/use-notifications";
 import { useBackups } from "@/hooks/use-backups";
@@ -34,11 +35,14 @@ export function useNavBadges(): NavBadges {
   const canUpdate = hasPermission(user, "system.update");
   const canBackup = hasPermission(user, "backup.manage");
   const canInventory = hasPermission(user, "inventory.manage");
+  const canDelivery =
+    hasPermission(user, "delivery.manage") && user?.roleName !== "DELIVERY_STAFF";
 
   const { data: notifications } = useNotifications();
   const { data: update } = useUpdateCheck(canUpdate);
   const { data: backups } = useBackups(canBackup);
   const { data: lowStock } = useLowStockIngredients(canInventory ? branchId : null);
+  const { data: deliveries } = useDeliveries(canDelivery ? branchId : null, false);
 
   const nav: Record<string, boolean> = {};
   const counts: Record<string, number> = {};
@@ -58,6 +62,20 @@ export function useNavBadges(): NavBadges {
   if (canInventory && lowStockCount > 0) {
     nav["/inventory"] = true;
     counts["/inventory"] = lowStockCount;
+  }
+
+  const readyUnassignedCount = (deliveries ?? []).filter((o) => {
+    const isUnassigned = !o.deliveryStatus || o.deliveryStatus === "UNASSIGNED";
+    const isAccepted = o.acceptance !== "PENDING" && o.acceptance !== "REJECTED";
+    const kots = o.kots ?? [];
+    const isReady =
+      kots.length === 0 ||
+      kots.every((k) => k.status === "READY" || k.status === "SERVED");
+    return isUnassigned && isAccepted && isReady;
+  }).length;
+  if (canDelivery && readyUnassignedCount > 0) {
+    nav["/delivery"] = true;
+    counts["/delivery"] = readyUnassignedCount;
   }
 
   if (canUpdate && update?.updateAvailable) {

@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { NotificationsService } from '../../notifications/notifications.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { KotPrintService } from '../orders/kot-print.service';
 import { buildKotHtml } from '../orders/kot.html';
@@ -10,6 +11,7 @@ export class KdsService {
     private readonly prisma: PrismaService,
     private readonly ordersService: OrdersService,
     private readonly kotPrint: KotPrintService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   /** Stations a KDS screen can be pinned to; needs only kds.manage (not menu.manage). */
@@ -45,7 +47,16 @@ export class KdsService {
             customer: { select: { name: true, phone: true } },
           },
         },
-        items: { include: { orderItem: { include: { modifiers: true } } } },
+        items: {
+          include: {
+            orderItem: {
+              include: {
+                modifiers: true,
+                menuItem: { select: { prepTimeMinutes: true } },
+              },
+            },
+          },
+        },
       },
       orderBy: { createdAt: 'asc' },
     });
@@ -205,6 +216,44 @@ export class KdsService {
 
   setPriority(branchId: string, kotId: string, isPriority: boolean) {
     return this.ordersService.setKotPriority(branchId, kotId, isPriority);
+  }
+
+  async callWaiter(branchId: string, kotId: string) {
+    const kot = await this.prisma.kot.findFirst({
+      where: { id: kotId, order: { branchId } },
+      include: {
+        station: { select: { name: true } },
+        order: {
+          select: {
+            id: true,
+            orderNumber: true,
+            type: true,
+            table: { select: { number: true, name: true, assignedWaiterId: true } },
+          },
+        },
+      },
+    });
+    if (!kot) throw new NotFoundException('KOT not found');
+
+    const tableLabel = kot.order.table
+      ? kot.order.table.name || `Table ${kot.order.table.number}`
+      : kot.order.type;
+    const stationLabel = kot.station?.name ? ` (${kot.station.name})` : '';
+    const payload = {
+      type: 'waiter.call',
+      title: `Waiter called — ${tableLabel}`,
+      body: `Order #${kot.order.orderNumber} · Ticket #${kot.ticketNumber}${stationLabel}`,
+      entity: 'Order',
+      entityId: kot.order.id,
+    };
+
+    const assignedWaiterId = kot.order.table?.assignedWaiterId;
+    if (assignedWaiterId) {
+      await this.notifications?.notifyUser(assignedWaiterId, branchId, payload);
+    } else {
+      await this.notifications?.notifyByPermission(branchId, 'orders.create', payload);
+    }
+    return { ok: true };
   }
 
   async getPerformanceReport(branchId: string, date?: string) {
