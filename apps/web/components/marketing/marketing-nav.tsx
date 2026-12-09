@@ -8,12 +8,14 @@ import { Button } from "@/components/ui/button";
 import { downloadHref } from "@/lib/downloads";
 
 const links = [
+  { href: "#product", label: "Product" },
   { href: "#features", label: "Features" },
-  { href: "#security", label: "Security" },
-  { href: "#get-started", label: "Get started" },
+  { href: "#blog", label: "Blog" },
+  { href: "#about", label: "About" },
+  { href: "#contact", label: "Contact" },
 ];
 
-export function MarketingNav() {
+export function MarketingNav({ isSetup = false }: { isSetup?: boolean }) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -22,7 +24,7 @@ export function MarketingNav() {
         <Link href="/" className="flex items-center gap-2.5">
           <Logo size={30} />
           <span className="text-[15px] font-semibold tracking-tight text-foreground">
-            OrderRestro
+            Vetron POS
           </span>
         </Link>
 
@@ -49,8 +51,12 @@ export function MarketingNav() {
           <Button variant="ghost" size="default" render={<Link href="/login" />}>
             Sign in
           </Button>
-          <Button variant="default" size="default" render={<Link href="/signup" />}>
-            Get started free
+          <Button
+            variant="default"
+            size="default"
+            render={<Link href={isSetup ? "/login" : "/signup"} />}
+          >
+            {isSetup ? "Open Dashboard" : "Get started free"}
           </Button>
         </div>
 

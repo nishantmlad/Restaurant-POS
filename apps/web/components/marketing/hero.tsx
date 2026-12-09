@@ -9,7 +9,7 @@ import { PosMockup } from "@/components/marketing/pos-mockup";
 
 const words = ["Restaurant", "software", "you", "actually", "own."];
 
-export function Hero() {
+export function Hero({ isSetup = false }: { isSetup?: boolean }) {
   return (
     <section className="relative overflow-hidden px-4 pt-20 pb-24 sm:px-6 sm:pt-28">
       {/* Ambient gradient glow — transform/opacity only, no layout cost */}
@@ -26,7 +26,7 @@ export function Hero() {
           className="mb-6 inline-flex items-center gap-2 rounded-full border border-border/60 bg-muted/50 px-3 py-1 text-xs font-medium text-muted-foreground"
         >
           <span className="size-1.5 rounded-full bg-success" />
-          Open source · AGPL-3.0 · self-hosted
+          Vetron POS · Offline-first · Multi-branch restaurant suite
         </motion.div>
 
         <h1 className="flex flex-wrap justify-center gap-x-3 text-4xl font-semibold tracking-tight text-foreground sm:text-6xl">
@@ -61,18 +61,21 @@ export function Hero() {
           transition={{ duration: 0.4, delay: 0.48, ease: [0.22, 1, 0.36, 1] }}
           className="mt-9 flex flex-col items-center gap-3 sm:flex-row"
         >
-          <Button size="lg" className="h-11 px-6 text-[15px]" render={<Link href="/signup" />}>
-            Get started free
+          <Button
+            size="lg"
+            className="h-11 px-6 text-[15px]"
+            render={<Link href={isSetup ? "/login" : "/signup"} />}
+          >
+            {isSetup ? "Sign in to Dashboard" : "Get started free"}
             <ArrowRight className="size-4" data-icon="inline-end" />
           </Button>
           <Button
             variant="outline"
             size="lg"
             className="h-11 px-6 text-[15px]"
-            render={<a href={downloadHref("github")} />}
+            render={<Link href="/docs" />}
           >
-            <Github className="size-4" data-icon="inline-start" />
-            View on GitHub
+            View documentation
           </Button>
         </motion.div>
       </div>

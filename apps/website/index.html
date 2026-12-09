@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vetron POS — Offline-First Restaurant Management &amp; POS</title>
+  <meta name="description" content="Vetron POS: POS, Kitchen Display (KDS), Table QR ordering, Delivery Rider App, Inventory &amp; Expiry alerts, and EOD Z-Report — one self-hosted restaurant suite." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#top" class="brand">
+        <span class="brand-mark" aria-hidden="true">V</span>
+        <span>Vetron POS</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#showcase">Product</a>
+        <a href="#features">Features</a>
+        <a href="#blog">Blog</a>
+        <a href="#about">About</a>
+        <a href="#contact">Contact</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="#" data-pos-link="/login" class="btn btn-ghost">Sign in</a>
+        <a href="#" data-pos-link="/signup" class="btn btn-primary">Get started free</a>
+      </div>
+
+      <button type="button" class="menu-toggle" id="menuToggle" aria-label="Toggle menu" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+
+    <div class="mobile-menu" id="mobileMenu">
+      <a href="#showcase">Product</a>
+      <a href="#features">Features</a>
+      <a href="#blog">Blog</a>
+      <a href="#about">About</a>
+      <a href="#contact">Contact</a>
+      <div class="mobile-actions">
+        <a href="#" data-pos-link="/login" class="btn btn-outline">Sign in</a>
+        <a href="#" data-pos-link="/signup" class="btn btn-primary">Get started free</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="container hero-inner">
+        <div class="pill-badge">
+          <span class="dot"></span>
+          Vetron POS &middot; Offline-first &middot; Multi-branch restaurant suite
+        </div>
+
+        <h1>Restaurant software you actually <span class="accent">own.</span></h1>
+
+        <p class="hero-sub">
+          POS, kitchen display, tables, delivery rider app, inventory, and EOD Z-Reports &mdash; one
+          self-hosted stack that runs on your own LAN. No forced cloud lock-in. Your orders, your
+          customers&rsquo; data, your server.
+        </p>
+
+        <div class="hero-cta">
+          <a href="#" data-pos-link="/signup" class="btn btn-primary btn-lg">
+            Get started free &rarr;
+          </a>
+          <a href="#features" class="btn btn-outline btn-lg">
+            Explore features
+          </a>
+        </div>
+
+        <!-- Interactive POS Mockup -->
+        <div class="mockup-shell" aria-label="Interactive Vetron POS preview">
+          <div class="mockup-topbar">
+            <div class="window-dots"><span></span><span></span><span></span></div>
+            <span class="mockup-url">Vetron POS &middot; Counter Terminal</span>
+            <span class="mockup-status"><span class="dot"></span> Live LAN</span>
+          </div>
+          <div class="mockup-body">
+            <div class="mockup-menu">
+              <div class="mockup-tabs" id="posModeTabs">
+                <button type="button" class="tab-btn active" data-mode="Dine-in · Table #4">Dine-in</button>
+                <button type="button" class="tab-btn" data-mode="Takeaway · Token #12">Takeaway</button>
+                <button type="button" class="tab-btn" data-mode="Delivery · COD / UPI">Delivery</button>
+              </div>
+              <div class="menu-grid">
+                <button type="button" class="menu-tile" data-add="Paneer Tikka Masala" data-price="320">
+                  <strong>Paneer Tikka Masala</strong>
+                  <span>&#8377;320.00</span>
+                </button>
+                <button type="button" class="menu-tile" data-add="Butter Garlic Naan" data-price="75">
+                  <strong>Butter Garlic Naan</strong>
+                  <span>&#8377;75.00</span>
+                </button>
+                <button type="button" class="menu-tile" data-add="Hyderabadi Biryani" data-price="280">
+                  <strong>Hyderabadi Biryani</strong>
+                  <span>&#8377;280.00</span>
+                </button>
+                <button type="button" class="menu-tile" data-add="Masala Chaas" data-price="60">
+                  <strong>Masala Chaas</strong>
+                  <span>&#8377;60.00</span>
+                </button>
+              </div>
+            </div>
+            <div class="mockup-cart">
+              <div class="cart-head">
+                <strong id="mockupModeLabel">Dine-in &middot; Table #4</strong>
+                <span class="badge-soft">GST 5%</span>
+              </div>
+              <ul class="cart-list" id="mockupCartList">
+                <li><span>1&times; Hyderabadi Biryani</span><span>&#8377;280.00</span></li>
+                <li><span>2&times; Butter Garlic Naan</span><span>&#8377;150.00</span></li>
+              </ul>
+              <div class="cart-total">
+                <span>Total (incl. tax)</span>
+                <strong id="mockupTotal">&#8377;430.00</strong>
+              </div>
+              <div class="cart-btns">
+                <span class="chip">Cash</span>
+                <span class="chip chip-accent">UPI QR</span>
+                <span class="chip">Card</span>
+                <span class="chip">Split</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Product Showcase -->
+    <section id="showcase" class="section section-muted">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Built for every station</span>
+          <h2>One system from kitchen to doorstep</h2>
+          <p>Switch roles without switching apps &mdash; POS, KDS, Delivery Riders, and Owner Accounting stay in sync in real time.</p>
+        </div>
+
+        <div class="showcase-tabs" id="showcaseTabs">
+          <button type="button" class="showcase-tab active" data-panel="pos">Point of Sale</button>
+          <button type="button" class="showcase-tab" data-panel="kds">Kitchen Display (KDS)</button>
+          <button type="button" class="showcase-tab" data-panel="delivery">Delivery Rider App</button>
+          <button type="button" class="showcase-tab" data-panel="zreport">EOD Z-Report</button>
+        </div>
+
+        <div class="showcase-card" id="showcasePanel">
+          <div class="showcase-copy">
+            <h3 id="showcaseTitle">Fast Counter &amp; Table Billing</h3>
+            <p id="showcaseDesc">
+              Take Dine-in, Takeaway, and Delivery orders in seconds. Supports Cash, dynamic UPI QR, Card, Split payments, GST tax invoices, and 80mm thermal KOT/receipt printing.
+            </p>
+            <ul class="check-list" id="showcaseBullets">
+              <li>Split bills &amp; Cash + UPI split payments</li>
+              <li>Custom 80mm / 58mm thermal &amp; PDF tax invoices</li>
+              <li>Customer loyalty points, coupons &amp; gift cards</li>
+            </ul>
+          </div>
+          <div class="showcase-metric-grid" id="showcaseMetrics">
+            <div class="metric-box"><span>Checkout Speed</span><strong>&lt; 3 sec</strong></div>
+            <div class="metric-box"><span>Payment Modes</span><strong>Cash / UPI / Card / COD</strong></div>
+            <div class="metric-box"><span>Offline Mode</span><strong>100% LAN Ready</strong></div>
+            <div class="metric-box"><span>Multi-Branch</span><strong>Per-Branch Rules</strong></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features Grid -->
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Everything included</span>
+          <h2>Complete restaurant operations, zero add-on fees</h2>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card">
+            <div class="feature-icon">&#128179;</div>
+            <h3>Billing &amp; Split Payments</h3>
+            <p>Dine-in, Takeaway, Delivery &amp; Self-Service Kiosk with Cash, dynamic UPI QR, Card, COD, refunds, and GST-compliant invoices.</p>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon">&#127859;</div>
+            <h3>KDS &amp; Prep-Time Alerts</h3>
+            <p>Auto-route KOTs to stations, highlight overdue tickets with audio/visual escalation, and 1-tap Call Waiter or Order Ready alerts.</p>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon">&#128666;</div>
+            <h3>Delivery Rider Mobile View</h3>
+            <p>Dedicated mobile view for drivers with 1-tap Call Customer, Google Maps directions, UPI QR / Cash collection, and End-of-Duty report.</p>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon">&#128241;</div>
+            <h3>Table QR &amp; Reservations</h3>
+            <p>Visual floor plans, guest waitlist, reservations, and table-side QR ordering with live Call Waiter &amp; Request Bill alerts.</p>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon">&#128230;</div>
+            <h3>Inventory &amp; Expiry Alerts</h3>
+            <p>Recipe-based stock deduction, purchase orders, batch expiry tracking, and automated WhatsApp &amp; Email low-stock/expiry alerts.</p>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon">&#128202;</div>
+            <h3>EOD Z-Report &amp; Scheduled Reports</h3>
+            <p>Single-click printable &amp; emailable Day Close Z-Report combining cash drawer closing, driver COD reconciliation, and GST summary.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Security -->
+    <section id="security" class="section section-muted">
+      <div class="container security-grid">
+        <div>
+          <span class="eyebrow">Built for control</span>
+          <h2>Your data never leaves your premises</h2>
+          <p class="muted-p">
+            Run Vetron POS on your local Windows PC, LAN server, or private VPS. Every branch gets isolated settings, role-based permissions, PIN quick-login, 2FA, and automated database backups.
+          </p>
+        </div>
+        <div class="security-list">
+          <div class="sec-item">
+            <strong>Role-Based Access &amp; PINs</strong>
+            <span>Granular permissions for Owner, Manager, Cashier, Waiter, Chef, and Delivery Staff.</span>
+          </div>
+          <div class="sec-item">
+            <strong>Audit Trail &amp; Cash Variance</strong>
+            <span>Every void, refund, discount, and driver cash handover is logged with user &amp; timestamp.</span>
+          </div>
+          <div class="sec-item">
+            <strong>Automated Backups &amp; Sync</strong>
+            <span>Scheduled PostgreSQL backups and local-to-central server sync keep every branch resilient.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Blog -->
+    <section id="blog" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Blog &amp; Guides</span>
+          <h2>Insights for modern restaurant operators</h2>
+          <p>Practical guides on offline-first billing, kitchen speed, and delivery reconciliation.</p>
+        </div>
+
+        <div class="blog-grid">
+          <article class="blog-card">
+            <span class="blog-tag">Operations</span>
+            <h3>Why Offline-First POS Matters During Peak Dinner Rush</h3>
+            <p>Never lose a bill or KOT when your ISP drops. Learn how local LAN architecture keeps every printer and KDS screen running.</p>
+            <button type="button" class="link-btn" data-article="offline">Read article &rarr;</button>
+          </article>
+          <article class="blog-card">
+            <span class="blog-tag">Delivery &amp; COD</span>
+            <h3>Closing Rider Cash &amp; UPI Without End-of-Day Spreadsheets</h3>
+            <p>How 1-tap UPI QR, Google Maps directions, and driver cash settlement eliminate daily cash variance.</p>
+            <button type="button" class="link-btn" data-article="delivery">Read article &rarr;</button>
+          </article>
+          <article class="blog-card">
+            <span class="blog-tag">Kitchen &amp; Inventory</span>
+            <h3>Cutting Food Waste with Batch Expiry &amp; Prep-Time Alerts</h3>
+            <p>Combine recipe-level stock deduction with automated WhatsApp &amp; Email expiry alerts before ingredients spoil.</p>
+            <button type="button" class="link-btn" data-article="inventory">Read article &rarr;</button>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- About -->
+    <section id="about" class="section section-muted">
+      <div class="container about-grid">
+        <div>
+          <span class="eyebrow">About Vetron POS</span>
+          <h2>Built to give restaurants full ownership of their operations</h2>
+          <p class="muted-p">
+            Vetron POS is engineered for independent restaurants, cafés, multi-branch chains, and cloud kitchens that want fast billing, reliable kitchen routing, and complete financial control without per-order commissions.
+          </p>
+          <p class="muted-p">
+            From counter billing and table QR ordering to delivery rider tracking and EOD Z-Reports, every workflow runs cleanly on your own hardware or private cloud.
+          </p>
+        </div>
+        <div class="about-stats">
+          <div class="metric-box"><span>Architecture</span><strong>Offline-First LAN</strong></div>
+          <div class="metric-box"><span>Branches</span><strong>Unlimited Multi-Branch</strong></div>
+          <div class="metric-box"><span>Thermal Print</span><strong>58mm &amp; 80mm Ready</strong></div>
+          <div class="metric-box"><span>Tax &amp; Accounting</span><strong>GST + EOD Z-Report</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Contact -->
+    <section id="contact" class="section">
+      <div class="container contact-grid">
+        <div>
+          <span class="eyebrow">Contact Us</span>
+          <h2>Book a live demo or ask a question</h2>
+          <p class="muted-p">
+            Need help setting up Vetron POS for your restaurant or multi-branch chain? Send us a message and our team will reach out.
+          </p>
+          <div class="contact-info">
+            <div><strong>Sales &amp; Support</strong><span>support@vetronpos.com</span></div>
+            <div><strong>Deployment</strong><span>Windows Desktop, LAN Server &amp; Cloud VPS</span></div>
+          </div>
+        </div>
+
+        <form class="contact-form" id="contactForm">
+          <div class="form-row">
+            <label for="c-name">Your Name</label>
+            <input id="c-name" type="text" required placeholder="e.g. Rajesh Patel" />
+          </div>
+          <div class="form-row-2">
+            <div class="form-row">
+              <label for="c-email">Email</label>
+              <input id="c-email" type="email" required placeholder="you@restaurant.com" />
+            </div>
+            <div class="form-row">
+              <label for="c-phone">Phone / WhatsApp</label>
+              <input id="c-phone" type="tel" placeholder="+91 98765 43210" />
+            </div>
+          </div>
+          <div class="form-row">
+            <label for="c-msg">Message</label>
+            <textarea id="c-msg" rows="3" required placeholder="Tell us about your restaurant, branches, or demo request…"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg">Send message</button>
+          <p class="form-status" id="contactStatus" role="status"></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- Get Started -->
+    <section id="get-started" class="section">
+      <div class="container cta-box">
+        <h2>Ready to run your restaurant on Vetron POS?</h2>
+        <p>Launch your POS dashboard or deploy your own branch in minutes.</p>
+        <div class="hero-cta">
+          <a href="#" data-pos-link="/signup" class="btn btn-primary btn-lg">Create restaurant account</a>
+          <a href="#" data-pos-link="/login" class="btn btn-outline btn-lg">Sign in to POS</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">V</span>
+        <span>Vetron POS</span>
+      </div>
+      <p class="footer-copy">&copy; <span id="year"></span> Vetron POS. Offline-first restaurant management.</p>
+    </div>
+  </footer>
+
+  <!-- Article Modal -->
+  <div class="modal-backdrop" id="articleModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="articleTitle">
+      <div class="modal-head">
+        <span class="blog-tag" id="articleTag">Article</span>
+        <button type="button" class="modal-close" id="articleClose" aria-label="Close">&times;</button>
+      </div>
+      <h3 id="articleTitle"></h3>
+      <p id="articleBody" class="muted-p"></p>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
