@@ -31,6 +31,7 @@ import {
   useSettings,
   useUpdateBranchSettings,
   useUpdateRestaurantSettings,
+  useUploadRestaurantFavicon,
   useUploadRestaurantLogo,
   type BranchSettings,
   type RestaurantSettings,
@@ -487,6 +488,7 @@ function RestaurantSettingsCard({
   const [name, setName] = useState(restaurant.name);
   const [legalName, setLegalName] = useState(restaurant.legalName ?? "");
   const [logoUrl, setLogoUrl] = useState<string | null>(restaurant.logoUrl);
+  const [faviconUrl, setFaviconUrl] = useState<string | null>(restaurant.faviconUrl);
   const [currency, setCurrency] = useState(restaurant.currency);
   const [timezone, setTimezone] = useState(restaurant.timezone);
   const [loyaltyPointValue, setLoyaltyPointValue] = useState(restaurant.loyaltyPointValue);
@@ -494,7 +496,9 @@ function RestaurantSettingsCard({
     String(restaurant.loyaltyEarnPerCurrency),
   );
   const logoInputRef = useRef<HTMLInputElement>(null);
+  const faviconInputRef = useRef<HTMLInputElement>(null);
   const uploadLogo = useUploadRestaurantLogo();
+  const uploadFavicon = useUploadRestaurantFavicon();
 
   const currencyOptions = useMemo(() => {
     if (currency && !CURRENCY_OPTIONS.some((c) => c.value === currency)) {
@@ -551,6 +555,7 @@ function RestaurantSettingsCard({
         name: name.trim(),
         legalName: legalName.trim() || undefined,
         logoUrl,
+        faviconUrl,
         currency,
         timezone,
         loyaltyPointValue: Number(loyaltyPointValue) || 0,
@@ -572,57 +577,111 @@ function RestaurantSettingsCard({
     <Card className="flex flex-col gap-4 p-6">
       <h2 className="text-[18px] font-medium text-foreground">Restaurant</h2>
         <form onSubmit={onSubmitRestaurant} className="flex flex-col gap-4" noValidate>
-          <div className="flex flex-col gap-2">
-            <Label>Logo</Label>
-            <div className="flex items-center gap-4">
-              <input
-                ref={logoInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  uploadLogo.mutate(file, {
-                    onSuccess: (res) => setLogoUrl(res.url),
-                    onError: (err) =>
-                      toast.error(err instanceof ApiError ? err.message : "Could not upload logo"),
-                  });
-                }}
-              />
-              {logoUrl ? (
-                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-border bg-secondary">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- uploaded asset served from the backend, not a Next-optimizable remote source */}
-                  <img src={logoUrl} alt="" className="h-full w-full object-contain" />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-2">
+              <Label>Logo</Label>
+              <div className="flex items-center gap-4">
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    uploadLogo.mutate(file, {
+                      onSuccess: (res) => setLogoUrl(res.url),
+                      onError: (err) =>
+                        toast.error(err instanceof ApiError ? err.message : "Could not upload logo"),
+                    });
+                  }}
+                />
+                {logoUrl ? (
+                  <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-border bg-secondary">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- uploaded asset served from the backend, not a Next-optimizable remote source */}
+                    <img src={logoUrl} alt="" className="h-full w-full object-contain" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLogoUrl(null);
+                        if (logoInputRef.current) logoInputRef.current.value = "";
+                      }}
+                      className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-background/80 text-foreground"
+                      aria-label="Remove logo"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ) : (
                   <button
                     type="button"
-                    onClick={() => {
-                      setLogoUrl(null);
-                      if (logoInputRef.current) logoInputRef.current.value = "";
-                    }}
-                    className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-background/80 text-foreground"
-                    aria-label="Remove logo"
+                    onClick={() => logoInputRef.current?.click()}
+                    disabled={uploadLogo.isPending}
+                    className="flex h-16 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border text-muted-foreground hover:border-primary hover:text-primary"
                   >
-                    <X className="h-3 w-3" />
+                    <ImagePlus className="h-4 w-4" />
+                    <span className="text-[10px]">
+                      {uploadLogo.isPending ? "Uploading…" : "Upload"}
+                    </span>
                   </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => logoInputRef.current?.click()}
-                  disabled={uploadLogo.isPending}
-                  className="flex h-16 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border text-muted-foreground hover:border-primary hover:text-primary"
-                >
-                  <ImagePlus className="h-4 w-4" />
-                  <span className="text-[10px]">
-                    {uploadLogo.isPending ? "Uploading…" : "Upload"}
-                  </span>
-                </button>
-              )}
-              <p className="text-xs text-muted-foreground">
-                Shows in the app sidebar and login screen instead of the OrderRestro mark.
-                Square, at least 256×256px, PNG with a transparent background works best.
-              </p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Shows in the app sidebar and login screen instead of the OrderRestro mark.
+                  Square, at least 256×256px, PNG with a transparent background works best.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label>Favicon</Label>
+              <div className="flex items-center gap-4">
+                <input
+                  ref={faviconInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif,image/x-icon,.ico"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    uploadFavicon.mutate(file, {
+                      onSuccess: (res) => setFaviconUrl(res.url),
+                      onError: (err) =>
+                        toast.error(err instanceof ApiError ? err.message : "Could not upload favicon"),
+                    });
+                  }}
+                />
+                {faviconUrl ? (
+                  <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-border bg-secondary p-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- uploaded asset served from the backend, not a Next-optimizable remote source */}
+                    <img src={faviconUrl} alt="" className="h-full w-full object-contain" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFaviconUrl(null);
+                        if (faviconInputRef.current) faviconInputRef.current.value = "";
+                      }}
+                      className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-background/80 text-foreground"
+                      aria-label="Remove favicon"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => faviconInputRef.current?.click()}
+                    disabled={uploadFavicon.isPending}
+                    className="flex h-16 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border text-muted-foreground hover:border-primary hover:text-primary"
+                  >
+                    <ImagePlus className="h-4 w-4" />
+                    <span className="text-[10px]">
+                      {uploadFavicon.isPending ? "Uploading…" : "Upload"}
+                    </span>
+                  </button>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Shows in the browser tab and bookmarks. Square PNG, ICO, or WebP (32×32px or 64×64px) works best.
+                </p>
+              </div>
             </div>
           </div>
           <div className="flex flex-col gap-2">

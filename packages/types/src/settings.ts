@@ -13,6 +13,7 @@ export const restaurantSettingsSchema = z.object({
   // login screen once set. Square, ~256x256px+ PNG/SVG with a transparent
   // background reads best in that slot — see the settings page hint text.
   logoUrl: z.string().max(2048).optional().nullable(),
+  faviconUrl: z.string().max(2048).optional().nullable(),
   currency: z.string().optional(),
   timezone: z.string().optional(),
   loyaltyPointValue: z.coerce.number().min(0).optional(),

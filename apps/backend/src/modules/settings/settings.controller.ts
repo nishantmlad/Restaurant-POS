@@ -42,6 +42,11 @@ export class SettingsController {
     private readonly branchAccess: BranchAccessService,
   ) {}
 
+  @Get('restaurant/branding')
+  getPublicBranding() {
+    return this.settingsService.getPublicBranding();
+  }
+
   @Auth('settings.manage')
   @Get()
   async get(
@@ -88,6 +93,17 @@ export class SettingsController {
     // See menu.controller.ts's uploadItemImage — same rationale for
     // checking the bytes on disk before this URL is saved and served back
     // publicly as the restaurant's branding.
+    assertValidImageSignature(file.path);
+    return { url: `/api/uploads/${file.filename}` };
+  }
+
+  @Auth('settings.manage')
+  @Post('restaurant/favicon')
+  @UseInterceptors(FileInterceptor('file', imageUploadOptions))
+  uploadRestaurantFavicon(@UploadedFile() file?: Express.Multer.File) {
+    if (!file) {
+      throw new BadRequestException('No file uploaded');
+    }
     assertValidImageSignature(file.path);
     return { url: `/api/uploads/${file.filename}` };
   }

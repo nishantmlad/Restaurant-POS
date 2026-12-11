@@ -109,7 +109,7 @@ export function ProductGrid({
         {isError && !items ? (
           <QueryError error={error} what="the menu" onRetry={() => void refetch()} retrying={isFetching} />
         ) : (
-          <div className="grid flex-1 auto-rows-min grid-cols-2 gap-2.5 sm:gap-3 overflow-y-auto pb-4 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 pr-1">
+          <div className="grid flex-1 auto-rows-min grid-cols-2 gap-2.5 sm:gap-3 overflow-y-auto pb-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 pr-1">
             {isLoading &&
               Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-2xl" />)}
             {filtered?.map((item) => {
@@ -126,33 +126,45 @@ export function ProductGrid({
                       : "hover:border-primary/50 hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] active:translate-y-0",
                   )}
                 >
-                  <div className="flex flex-col gap-1.5 w-full">
-                    <div className="flex items-center justify-between gap-1">
+                  <div className="flex items-start gap-2.5 w-full">
+                    {item.imageUrl ? (
+                      <div className="h-14 w-14 sm:h-16 sm:w-16 shrink-0 overflow-hidden rounded-lg bg-muted/30">
+                        <img
+                          src={item.imageUrl}
+                          alt={item.name}
+                          loading="lazy"
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                      </div>
+                    ) : null}
+                    <div className="flex flex-1 min-w-0 flex-col gap-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span
+                          className={cn(
+                            "h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full shrink-0",
+                            item.isVeg ? "bg-emerald-500 ring-2 ring-emerald-500/20" : "bg-red-500 ring-2 ring-red-500/20",
+                          )}
+                          title={item.isVeg ? "Vegetarian" : "Non-Vegetarian"}
+                        />
+                        {isOutOfStock ? (
+                          <span className="text-[10px] font-bold text-destructive bg-destructive/15 px-1.5 py-0.2 rounded-md uppercase">
+                            Out of Stock
+                          </span>
+                        ) : item.modifierGroups && item.modifierGroups.length > 0 ? (
+                          <span className="text-[10px] font-medium text-primary bg-primary/10 px-1.5 py-0.2 rounded-md">
+                            Custom
+                          </span>
+                        ) : null}
+                      </div>
                       <span
                         className={cn(
-                          "h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full shrink-0",
-                          item.isVeg ? "bg-emerald-500 ring-2 ring-emerald-500/20" : "bg-red-500 ring-2 ring-red-500/20",
+                          "text-xs sm:text-sm font-bold leading-snug line-clamp-2 transition-colors",
+                          isOutOfStock ? "text-muted-foreground line-through" : "text-foreground group-hover:text-primary",
                         )}
-                        title={item.isVeg ? "Vegetarian" : "Non-Vegetarian"}
-                      />
-                      {isOutOfStock ? (
-                        <span className="text-[10px] font-bold text-destructive bg-destructive/15 px-1.5 py-0.2 rounded-md uppercase">
-                          Out of Stock
-                        </span>
-                      ) : item.modifierGroups && item.modifierGroups.length > 0 ? (
-                        <span className="text-[10px] font-medium text-primary bg-primary/10 px-1.5 py-0.2 rounded-md">
-                          Custom
-                        </span>
-                      ) : null}
+                      >
+                        {item.name}
+                      </span>
                     </div>
-                    <span
-                      className={cn(
-                        "text-xs sm:text-sm font-bold leading-snug line-clamp-2 transition-colors",
-                        isOutOfStock ? "text-muted-foreground line-through" : "text-foreground group-hover:text-primary",
-                      )}
-                    >
-                      {item.name}
-                    </span>
                   </div>
 
                   <div className="flex w-full items-baseline justify-between gap-1.5 pt-2 border-t border-border/40 mt-2">

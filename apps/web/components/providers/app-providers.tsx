@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "next-themes";
 import { useState } from "react";
 import { ConfirmDialogProvider } from "@/components/providers/confirm-dialog-provider";
+import { FaviconSync } from "@/components/providers/favicon-sync";
 import { I18nProvider } from "@/lib/i18n/context";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -37,6 +38,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       <I18nProvider>
         <QueryClientProvider client={queryClient}>
           <ConfirmDialogProvider>
+            <FaviconSync />
             {children}
             <Toaster richColors position="top-right" closeButton />
           </ConfirmDialogProvider>

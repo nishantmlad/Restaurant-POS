@@ -82,12 +82,19 @@ const SHOWCASE_DATA = {
       "Custom 80mm / 58mm thermal & PDF tax invoices",
       "Customer loyalty points, coupons & gift cards",
     ],
-    metrics: [
-      ["Checkout Speed", "< 3 sec"],
-      ["Payment Modes", "Cash / UPI / Card / COD"],
-      ["Offline Mode", "100% LAN Ready"],
-      ["Multi-Branch", "Per-Branch Rules"],
+    img: "screenshots/pos-light.png",
+    label: "Vetron POS · Point of Sale",
+  },
+  dashboard: {
+    title: "Live Owner Dashboard & EOD Z-Report",
+    desc: "Monitor real-time revenue, orders, occupied tables, kitchen queue, and recent transactions across all branches in one glance.",
+    bullets: [
+      "14-day revenue & food waste trend charts",
+      "Unified EOD Z-Report (Cash drawer, driver COD & GST)",
+      "Scheduled daily/weekly/monthly CSV, XLSX & PDF emails",
     ],
+    img: "screenshots/dashboard-light.png",
+    label: "Vetron POS · Dashboard",
   },
   kds: {
     title: "Kitchen Display & Prep-Time Escalation",
@@ -97,42 +104,19 @@ const SHOWCASE_DATA = {
       "Overdue prep-time alerts with sound escalation",
       "1-tap Call Waiter & Order Ready push notifications",
     ],
-    metrics: [
-      ["Station Routing", "Unlimited Stations"],
-      ["Overdue Alerts", "Audio + Visual"],
-      ["Floor Push", "Waiter & Counter"],
-      ["TV Order Board", "Live Token Screen"],
-    ],
+    img: "screenshots/kds-light.png",
+    label: "Vetron POS · Kitchen Display",
   },
-  delivery: {
-    title: "Delivery Rider Mobile View & COD/UPI",
-    desc: "Mobile-first rider view with assigned orders, 1-tap Call Customer, Google Maps driving directions, UPI QR / Cash collection, and End-of-Duty printable/WhatsApp/Email report.",
+  tables: {
+    title: "Visual Floor Plans, QR Ordering & Delivery",
+    desc: "Track occupied, reserved, and available tables in real time, accept table QR orders, and dispatch delivery riders with Google Maps & COD/UPI reconciliation.",
     bullets: [
-      "1-tap Google Maps directions from current location",
-      "Collect Cash or Google Pay / UPI QR with webhook",
-      "Admin Driver Collections & end-of-day cash handover",
+      "Live floor plan with reservations & waitlist",
+      "Table-side QR menu with Call Waiter & Bill requests",
+      "Dedicated Delivery Rider mobile view & End-of-Duty report",
     ],
-    metrics: [
-      ["Navigation", "Google Maps Direct"],
-      ["COD & UPI", "Webhook Verified"],
-      ["Driver Report", "Print / WA / Email"],
-      ["Customer Track", "Live Order Link"],
-    ],
-  },
-  zreport: {
-    title: "Unified End-of-Day Z-Report & Accounting",
-    desc: "Combine cash drawer closing, driver COD reconciliation, Cash/UPI/Card payment breakdown, and GST tax summary into a single printable & emailable Day Close Z-Report.",
-    bullets: [
-      "Cash drawer float, expenses & variance check",
-      "Driver-by-driver COD settlement verification",
-      "Scheduled daily/weekly/monthly CSV, XLSX & PDF emails",
-    ],
-    metrics: [
-      ["Print Ready", "80mm Thermal & A4"],
-      ["Email Dispatch", "Branch SMTP"],
-      ["GST Slabs", "Automatic Summary"],
-      ["Inventory Alerts", "Low-Stock & Expiry"],
-    ],
+    img: "screenshots/tables-light.png",
+    label: "Vetron POS · Tables & Floor",
   },
 };
 
@@ -150,9 +134,13 @@ document.querySelectorAll("#showcaseTabs .showcase-tab").forEach((tab) => {
     document.getElementById("showcaseBullets").innerHTML = data.bullets
       .map((b) => `<li>${b}</li>`)
       .join("");
-    document.getElementById("showcaseMetrics").innerHTML = data.metrics
-      .map(([k, v]) => `<div class="metric-box"><span>${k}</span><strong>${v}</strong></div>`)
-      .join("");
+    const imgEl = document.getElementById("showcaseImg");
+    const labelEl = document.getElementById("showcasePreviewLabel");
+    if (imgEl) {
+      imgEl.src = data.img;
+      imgEl.alt = data.label;
+    }
+    if (labelEl) labelEl.textContent = data.label;
   });
 });
 

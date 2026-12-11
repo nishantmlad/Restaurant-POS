@@ -348,7 +348,7 @@ function PosPageInner() {
         "flex flex-col transition-all duration-150",
         isFullscreen
           ? "fixed inset-0 z-40 h-screen w-screen bg-background p-2 sm:p-3 gap-2 sm:gap-2.5 overflow-hidden"
-          : "h-[calc(100dvh-6rem)] sm:h-[calc(100dvh-7rem)] lg:h-[calc(100dvh-8rem)] gap-2.5 sm:gap-3 lg:gap-4",
+          : "h-[calc(100dvh-11rem)] sm:h-[calc(100dvh-11.5rem)] lg:h-[calc(100dvh-8rem)] gap-2.5 sm:gap-3 lg:gap-4",
       )}
     >
       <StatusNote note={note} onClear={clearNote} />

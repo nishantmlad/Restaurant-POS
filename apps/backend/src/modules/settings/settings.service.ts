@@ -30,6 +30,26 @@ export class SettingsService {
     };
   }
 
+  async getPublicBranding() {
+    const restaurant =
+      (await this.prisma.restaurant.findFirst({
+        where: {
+          OR: [{ logoUrl: { not: null } }, { faviconUrl: { not: null } }],
+        },
+        orderBy: { updatedAt: 'desc' },
+        select: { name: true, logoUrl: true, faviconUrl: true },
+      })) ??
+      (await this.prisma.restaurant.findFirst({
+        orderBy: { updatedAt: 'desc' },
+        select: { name: true, logoUrl: true, faviconUrl: true },
+      }));
+    return {
+      name: restaurant?.name ?? null,
+      logoUrl: restaurant?.logoUrl ?? null,
+      faviconUrl: restaurant?.faviconUrl ?? null,
+    };
+  }
+
   async get(restaurantId: string, branchId: string) {
     const restaurant = await this.prisma.restaurant.findUnique({
       where: { id: restaurantId },

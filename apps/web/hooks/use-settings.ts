@@ -23,6 +23,7 @@ export interface RestaurantSettings {
   name: string;
   legalName: string | null;
   logoUrl: string | null;
+  faviconUrl: string | null;
   currency: string;
   timezone: string;
   loyaltyPointValue: string;
@@ -140,13 +141,31 @@ export function useUpdateRestaurantSettings(branchId: string | null) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["settings", branchId] });
       queryClient.invalidateQueries({ queryKey: ["settings", "pos-payment-info"] });
+      queryClient.invalidateQueries({ queryKey: ["settings", "branding"] });
     },
+  });
+}
+
+export function usePublicBranding() {
+  return useQuery({
+    queryKey: ["settings", "branding"],
+    queryFn: () =>
+      api.get<{ name: string | null; logoUrl: string | null; faviconUrl: string | null }>(
+        "/settings/restaurant/branding",
+      ),
+    staleTime: 60_000,
   });
 }
 
 export function useUploadRestaurantLogo() {
   return useMutation({
     mutationFn: (file: File) => api.upload<{ url: string }>("/settings/restaurant/logo", file),
+  });
+}
+
+export function useUploadRestaurantFavicon() {
+  return useMutation({
+    mutationFn: (file: File) => api.upload<{ url: string }>("/settings/restaurant/favicon", file),
   });
 }
 

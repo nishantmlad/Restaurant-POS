@@ -16,7 +16,7 @@ export function uploadsDir(): string {
   return dir;
 }
 
-const ALLOWED_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif']);
+const ALLOWED_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.ico']);
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 
 export const imageUploadOptions = {
@@ -79,6 +79,9 @@ const SIGNATURES: { match: (buf: Buffer) => boolean }[] = [
       b[10] === 0x42 &&
       b[11] === 0x50,
   }, // WEBP ("RIFF....WEBP")
+  {
+    match: (b) => b[0] === 0x00 && b[1] === 0x00 && b[2] === 0x01 && b[3] === 0x00,
+  }, // ICO
 ];
 
 export function assertValidImageSignature(filePath: string): void {
