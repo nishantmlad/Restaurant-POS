@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEmailZReport, useZReport, type ZReportData } from "@/hooks/use-accounting";
 import { ApiError } from "@/lib/api";
+import { escapeHtml } from "@/lib/escape-html";
 import { formatCurrency } from "@/lib/format";
 
 const todayIso = () => {
@@ -67,7 +68,7 @@ function printZReport(z: ZReportData) {
     .join("");
 
   win.document.write(`
-    <html><head><title>Z-Report ${z.date} - ${z.branch.name}</title>
+    <html><head><title>Z-Report ${escapeHtml(String(z.date))} - ${escapeHtml(z.branch.name)}</title>
     <style>
       @page { size: 80mm auto; margin: 0; }
       * { box-sizing: border-box; color: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }

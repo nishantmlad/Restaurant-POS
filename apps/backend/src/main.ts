@@ -127,9 +127,14 @@ async function bootstrap() {
     .map((o) => o.trim())
     .filter(Boolean);
 
+  const allowLanCors =
+    process.env.NODE_ENV !== 'production' ||
+    process.env.ALLOW_LAN_CORS === 'true';
+
   const isAllowedOrigin = (origin?: string) => {
     if (!origin) return true;
     if (allowedOrigins.includes(origin)) return true;
+    if (!allowLanCors) return false;
     // Allow any local loopback or private LAN IP (e.g. 192.168.x.x, 10.x.x.x, 172.16-31.x.x) on any port
     return /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$/.test(
       origin,
@@ -165,6 +170,12 @@ async function bootstrap() {
       .build();
     const document = SwaggerModule.createDocument(app, config);
     SwaggerModule.setup('api/docs', app, document);
+  }
+
+  if (process.env.NODE_ENV === 'production' && process.env.COOKIE_SECURE !== 'true') {
+    console.warn(
+      'SECURITY WARNING: NODE_ENV=production with COOKIE_SECURE!=true. Set COOKIE_SECURE=true when serving over HTTPS.',
+    );
   }
 
   const port = process.env.PORT ?? 4001;

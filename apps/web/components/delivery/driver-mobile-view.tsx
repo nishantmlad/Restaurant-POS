@@ -47,6 +47,7 @@ import {
 } from "@/hooks/use-delivery";
 import { ApiError } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
+import { escapeHtml } from "@/lib/escape-html";
 import { cn } from "@/lib/utils";
 
 const errMsg = (e: unknown) =>
@@ -489,17 +490,17 @@ function EndOfDutyReportDialog({
           <div class="order-item">
             <table class="kv-table">
               <tr>
-                <td class="bold nowrap">#${o.orderNumber}</td>
+                <td class="bold nowrap">#${escapeHtml(o.orderNumber)}</td>
                 <td class="bold nowrap right">${formatCurrency(o.totalAmount)}</td>
               </tr>
             </table>
-            <div class="order-meta">${o.guestName ?? "Guest"} · ${mode}${timeStr ? ` · ${timeStr}` : ""}</div>
+            <div class="order-meta">${escapeHtml(o.guestName ?? "Guest")} · ${mode}${timeStr ? ` · ${timeStr}` : ""}</div>
           </div>`;
       })
       .join("");
 
     win.document.write(`
-      <html><head><title>End of Duty Report - ${summary.driverName}</title>
+      <html><head><title>End of Duty Report - ${escapeHtml(summary.driverName)}</title>
       <style>
         @page { size: 80mm auto; margin: 0; }
         * { box-sizing: border-box; color: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }

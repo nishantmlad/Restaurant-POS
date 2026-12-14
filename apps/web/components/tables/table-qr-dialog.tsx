@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import { escapeHtml } from "@/lib/escape-html";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -75,7 +76,8 @@ export function TableQrDialog({
                     window.print();
                     return;
                   }
-                  win.document.write(`<!doctype html><html><head><title>${tableLabel}</title><style>@page{margin:12mm}body{margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;font-family:system-ui,-apple-system,sans-serif;background:#fff;color:#000}h1{margin:0 0 16px;font-size:24px;font-weight:700;text-align:center}svg{width:240px;height:240px}</style></head><body><h1>${tableLabel}</h1>${svgHtml}</body></html>`);
+                  const safeTableLabel = escapeHtml(tableLabel);
+                  win.document.write(`<!doctype html><html><head><title>${safeTableLabel}</title><style>@page{margin:12mm}body{margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;font-family:system-ui,-apple-system,sans-serif;background:#fff;color:#000}h1{margin:0 0 16px;font-size:24px;font-weight:700;text-align:center}svg{width:240px;height:240px}</style></head><body><h1>${safeTableLabel}</h1>${svgHtml}</body></html>`);
                   win.document.close();
                   win.focus();
                   win.print();

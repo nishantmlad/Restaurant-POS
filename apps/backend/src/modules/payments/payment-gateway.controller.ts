@@ -159,10 +159,10 @@ export class PaymentGatewayController {
     @Headers('x-razorpay-signature') signature?: string,
   ) {
     if (
-      signature &&
+      !signature ||
       !this.gateway.verifyWebhookSignature(JSON.stringify(payload), signature)
     ) {
-      throw new UnauthorizedException('Invalid webhook signature');
+      throw new UnauthorizedException('Invalid or missing webhook signature');
     }
     if (!payload?.orderId) {
       return { received: false, reason: 'Missing orderId' };
