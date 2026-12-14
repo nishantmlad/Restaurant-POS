@@ -185,6 +185,7 @@ export default function SettingsPage() {
             <OnlineOrdersCard key={`online-${data.branch.id}`} branchId={branchId} branch={data.branch} />
 
             <GoogleMapsCard key={`gmaps-${data.branch.id}`} branchId={branchId} branch={data.branch} />
+            <QrGeofenceCard key={`qr-geo-${data.branch.id}`} branchId={branchId} branch={data.branch} />
 
             <KioskCard key={`kiosk-${data.branch.id}`} branchId={branchId} branch={data.branch} />
 
@@ -384,6 +385,139 @@ function GoogleMapsCard({
           <div className="sm:col-span-2">
             <Button type="submit" size="sm" disabled={update.isPending}>
               {update.isPending ? "Saving…" : "Save Google Maps config"}
+            </Button>
+          </div>
+        </form>
+      )}
+    </Card>
+  );
+}
+
+function QrGeofenceCard({
+  branchId,
+  branch,
+}: {
+  branchId: string | null;
+  branch: {
+    qrGeofenceEnabled: boolean;
+    latitude: number | null;
+    longitude: number | null;
+    qrRadiusMeters: number;
+  };
+}) {
+  const update = useUpdateBranchSettings(branchId);
+  const [lat, setLat] = useState(branch.latitude != null ? String(branch.latitude) : "");
+  const [lng, setLng] = useState(branch.longitude != null ? String(branch.longitude) : "");
+  const [radius, setRadius] = useState(String(branch.qrRadiusMeters || 100));
+
+  const toggle = (value: boolean) =>
+    update.mutate(
+      { qrGeofenceEnabled: value },
+      {
+        onSuccess: () => toast.success(value ? "QR GPS radius check enabled" : "QR GPS radius check disabled"),
+        onError: (err) => toast.error(err instanceof Error ? err.message : "Could not save"),
+      },
+    );
+
+  const useCurrentLocation = () => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      toast.error("Geolocation is not supported by this browser");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLat(pos.coords.latitude.toFixed(6));
+        setLng(pos.coords.longitude.toFixed(6));
+        toast.success("Coordinates filled from current location");
+      },
+      () => toast.error("Could not get current location — allow location access or enter manually"),
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
+  };
+
+  const saveConfig = (e: React.FormEvent) => {
+    e.preventDefault();
+    const latNum = Number(lat);
+    const lngNum = Number(lng);
+    const radNum = Number(radius);
+    if (!lat || isNaN(latNum) || latNum < -90 || latNum > 90) {
+      toast.error("Enter a valid latitude (-90 to 90)");
+      return;
+    }
+    if (!lng || isNaN(lngNum) || lngNum < -180 || lngNum > 180) {
+      toast.error("Enter a valid longitude (-180 to 180)");
+      return;
+    }
+    if (!radNum || isNaN(radNum) || radNum < 10 || radNum > 5000) {
+      toast.error("Radius must be between 10 and 5000 meters");
+      return;
+    }
+    update.mutate(
+      { latitude: latNum, longitude: lngNum, qrRadiusMeters: Math.round(radNum) },
+      {
+        onSuccess: () => toast.success("QR GPS radius settings saved"),
+        onError: (err) => toast.error(err instanceof Error ? err.message : "Could not save"),
+      },
+    );
+  };
+
+  return (
+    <Card className="flex flex-col gap-4 p-6">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-[18px] font-medium text-foreground">QR Order GPS Radius (Geofence)</h2>
+          <p className="text-sm text-muted-foreground">
+            Require customers scanning table QR codes to be within this distance of the restaurant (requires HTTPS).
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="text-xs font-medium text-muted-foreground">
+            {branch.qrGeofenceEnabled ? "Enabled" : "Disabled"}
+          </span>
+          <Switch
+            checked={branch.qrGeofenceEnabled}
+            disabled={update.isPending}
+            onCheckedChange={toggle}
+          />
+        </div>
+      </div>
+      {branch.qrGeofenceEnabled && (
+        <form onSubmit={saveConfig} className="grid grid-cols-1 gap-4 sm:grid-cols-3 pt-2 border-t border-border">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="qr-lat">Latitude</Label>
+            <Input
+              id="qr-lat"
+              value={lat}
+              onChange={(e) => setLat(e.target.value)}
+              placeholder="e.g. 21.145800"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="qr-lng">Longitude</Label>
+            <Input
+              id="qr-lng"
+              value={lng}
+              onChange={(e) => setLng(e.target.value)}
+              placeholder="e.g. 72.771200"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="qr-radius">Allowed Radius (meters)</Label>
+            <Input
+              id="qr-radius"
+              type="number"
+              min={10}
+              max={5000}
+              value={radius}
+              onChange={(e) => setRadius(e.target.value)}
+            />
+          </div>
+          <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={useCurrentLocation}>
+              Use Current Location
+            </Button>
+            <Button type="submit" size="sm" disabled={update.isPending}>
+              {update.isPending ? "Saving…" : "Save GPS radius"}
             </Button>
           </div>
         </form>

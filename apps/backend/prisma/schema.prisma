@@ -160,6 +160,10 @@ model Branch {
   googleMapsEnabled Boolean @default(true)
   googleMapsApiKey  String?
   googleMapsRegion  String?
+  qrGeofenceEnabled Boolean  @default(false)
+  latitude          Decimal? @db.Decimal(10, 7)
+  longitude         Decimal? @db.Decimal(10, 7)
+  qrRadiusMeters    Int      @default(100)
 
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())

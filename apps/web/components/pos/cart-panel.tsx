@@ -423,7 +423,7 @@ export function CartPanel({
             {onViewExistingOrder && (
               <Button
                 type="button"
-                className="h-11 w-full text-sm font-semibold"
+                className="h-auto min-h-11 w-full whitespace-normal px-3 py-2 text-center text-sm font-semibold leading-tight"
                 onClick={onViewExistingOrder}
               >
                 View Bill & Checkout ({formatCurrency(existingTotal)})
@@ -448,7 +448,7 @@ export function CartPanel({
             </div>
             <Button
               type="button"
-              className="h-11 w-full text-sm font-semibold"
+              className="h-auto min-h-11 w-full whitespace-normal px-3 py-2 text-center text-sm font-semibold leading-tight"
               disabled={!canSubmit}
               onClick={onSubmit}
             >
@@ -461,7 +461,7 @@ export function CartPanel({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 text-xs text-muted-foreground hover:text-foreground"
+                className="h-auto min-h-8 w-full whitespace-normal px-3 py-1.5 text-center text-xs leading-tight text-muted-foreground hover:text-foreground"
                 onClick={onViewExistingOrder}
               >
                 Or settle current bill ({formatCurrency(existingTotal)}) without adding
@@ -478,7 +478,7 @@ export function CartPanel({
             </div>
             <Button
               type="button"
-              className="h-11 w-full text-sm font-semibold"
+              className="h-auto min-h-11 w-full whitespace-normal px-3 py-2 text-center text-sm font-semibold leading-tight"
               disabled={!canSubmit}
               onClick={onSubmit}
             >

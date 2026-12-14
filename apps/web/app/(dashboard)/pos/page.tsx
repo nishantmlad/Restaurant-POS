@@ -347,7 +347,7 @@ function PosPageInner() {
       className={cn(
         "flex flex-col transition-all duration-150",
         isFullscreen
-          ? "fixed inset-0 z-40 h-screen w-screen bg-background p-2 sm:p-3 gap-2 sm:gap-2.5 overflow-hidden"
+          ? "fixed inset-0 z-40 h-dvh w-screen bg-background p-2 sm:p-3 gap-2 sm:gap-2.5 overflow-hidden"
           : "h-[calc(100dvh-11rem)] sm:h-[calc(100dvh-11.5rem)] lg:h-[calc(100dvh-8rem)] gap-2.5 sm:gap-3 lg:gap-4",
       )}
     >
@@ -472,7 +472,7 @@ function PosPageInner() {
             "grid min-h-0 flex-1 grid-cols-1 overflow-hidden",
             isFullscreen
               ? "gap-2.5 sm:gap-3.5 sm:grid-cols-[1fr_290px] md:grid-cols-[1fr_320px] lg:grid-cols-[1fr_370px] xl:grid-cols-[1fr_400px]"
-              : "gap-3 sm:gap-4 sm:grid-cols-[1fr_280px] md:grid-cols-[1fr_310px] lg:grid-cols-[1fr_350px] xl:grid-cols-[1fr_380px]",
+              : "gap-3 sm:gap-4 sm:grid-cols-[1fr_280px] md:grid-cols-[1fr_310px] lg:grid-cols-[1fr_310px] xl:grid-cols-[1fr_380px]",
           )}
         >
           <Card className={cn("min-h-0 overflow-hidden", isFullscreen ? "p-2.5 sm:p-3.5" : "p-3 sm:p-4")}>

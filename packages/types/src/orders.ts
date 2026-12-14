@@ -117,6 +117,8 @@ export const publicOrderSchema = z.object({
   items: z.array(cartItemSchema).min(1),
   targetOrderId: z.string().optional(),
   newTab: z.boolean().optional(),
+  latitude: z.number().min(-90).max(90).optional(),
+  longitude: z.number().min(-180).max(180).optional(),
 });
 export type PublicOrderDto = z.infer<typeof publicOrderSchema>;
 

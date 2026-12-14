@@ -148,6 +148,10 @@ export const branchSettingsSchema = z.object({
   googleMapsEnabled: z.boolean().optional(),
   googleMapsApiKey: z.string().trim().max(200).optional().nullable(),
   googleMapsRegion: z.string().trim().max(120).optional().nullable(),
+  qrGeofenceEnabled: z.boolean().optional(),
+  latitude: z.coerce.number().min(-90).max(90).optional().nullable(),
+  longitude: z.coerce.number().min(-180).max(180).optional().nullable(),
+  qrRadiusMeters: z.coerce.number().int().min(10).max(5000).optional(),
 });
 export type BranchSettingsDto = z.infer<typeof branchSettingsSchema>;
 

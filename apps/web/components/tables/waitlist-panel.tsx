@@ -158,14 +158,29 @@ export function WaitlistPanel({
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : entries && entries.length > 0 ? (
         <div className="flex flex-col divide-y divide-border">
-          {entries.map((entry) => (
+          {[...entries]
+            .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+            .map((entry, idx) => (
             <div key={entry.id} className="flex items-center justify-between gap-3 py-2.5">
-              <div className="flex flex-col">
-                <span className="text-sm font-medium text-foreground">{entry.customerName}</span>
-                <span className="text-xs text-muted-foreground">
-                  {entry.partySize} guests
-                  {entry.quotedWaitMinutes ? ` · ~${entry.quotedWaitMinutes} min` : ""}
+              <div className="flex items-start gap-2.5 min-w-0">
+                <span className="mt-0.5 flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-muted px-1 text-[11px] font-semibold tabular-nums text-muted-foreground">
+                  {idx + 1}
                 </span>
+                <div className="flex flex-col min-w-0">
+                  <span className="truncate text-sm font-medium text-foreground">
+                    {entry.customerName}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {entry.partySize} guests
+                    {entry.quotedWaitMinutes ? ` · ~${entry.quotedWaitMinutes} min` : ""}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground/80 tabular-nums">
+                    {new Date(entry.createdAt).toLocaleString([], {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })}
+                  </span>
+                </div>
               </div>
               <div className="flex items-center gap-1.5">
                 <DropdownMenu>

@@ -109,7 +109,7 @@ export function ProductGrid({
         {isError && !items ? (
           <QueryError error={error} what="the menu" onRetry={() => void refetch()} retrying={isFetching} />
         ) : (
-          <div className="grid flex-1 auto-rows-min grid-cols-2 gap-2.5 sm:gap-3 overflow-y-auto pb-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 pr-1">
+          <div className="grid flex-1 auto-rows-min grid-cols-2 gap-2.5 sm:gap-3 overflow-y-auto pb-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-5 pr-1">
             {isLoading &&
               Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-2xl" />)}
             {filtered?.map((item) => {

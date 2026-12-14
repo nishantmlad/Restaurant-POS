@@ -51,6 +51,7 @@ export class PublicMenuService {
       branchName: branch.name,
       tableName: table.name ?? `Table ${table.number}`,
       tableStatus: table.status,
+      qrGeofenceEnabled: Boolean(branch.qrGeofenceEnabled),
       categories,
       activeSession: latestOrder
         ? {
@@ -142,10 +143,40 @@ export class PublicMenuService {
     qrToken: string,
     items: CartItemDto[],
     guestName: string,
-    options?: { targetOrderId?: string; newTab?: boolean },
+    options?: {
+      targetOrderId?: string;
+      newTab?: boolean;
+      latitude?: number;
+      longitude?: number;
+    },
   ) {
     const table = await this.resolveTable(qrToken);
     const branchId = table.floor.branchId;
+    const branch = table.floor.branch;
+
+    if (branch.qrGeofenceEnabled && branch.latitude != null && branch.longitude != null) {
+      if (options?.latitude == null || options?.longitude == null) {
+        throw new BadRequestException(
+          'Location permission is required to place a QR order at this restaurant.',
+        );
+      }
+      const toRad = (deg: number) => (deg * Math.PI) / 180;
+      const R = 6371000;
+      const dLat = toRad(Number(branch.latitude) - options.latitude);
+      const dLon = toRad(Number(branch.longitude) - options.longitude);
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(options.latitude)) *
+          Math.cos(toRad(Number(branch.latitude))) *
+          Math.sin(dLon / 2) ** 2;
+      const dist = 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      const maxRadius = branch.qrRadiusMeters || 100;
+      if (dist > maxRadius) {
+        throw new BadRequestException(
+          `You appear to be ${Math.round(dist)}m away. QR orders can only be placed within ${maxRadius}m of the restaurant.`,
+        );
+      }
+    }
 
     // Unless customer explicitly requested a brand-new separate tab on this table,
     // append to the target open order or existing open tab.
@@ -249,6 +280,61 @@ export class PublicMenuService {
       })),
       openRequests: requests.map((r) => r.type),
     };
+  }
+
+  async removeOrderItem(qrToken: string, orderId: string, itemId: string) {
+    const table = await this.resolveTable(qrToken);
+    const order = await this.prisma.order.findFirst({
+      where: {
+        id: orderId,
+        tableId: table.id,
+        status: { not: 'CANCELLED' },
+      },
+      include: { items: true },
+    });
+    if (!order) {
+      throw new NotFoundException('Order not found');
+    }
+    const target = order.items.find((i) => i.id === itemId);
+    if (!target) {
+      throw new NotFoundException('Order item not found');
+    }
+    if (target.status !== 'NEW') {
+      throw new BadRequestException(
+        'Item is already accepted or being prepared and cannot be removed',
+      );
+    }
+
+    await this.prisma.orderItem.delete({ where: { id: itemId } });
+
+    const remaining = order.items.filter((i) => i.id !== itemId);
+    if (remaining.length === 0) {
+      await this.prisma.order.update({
+        where: { id: order.id },
+        data: { status: 'CANCELLED', subtotal: 0, taxAmount: 0, totalAmount: 0 },
+      });
+      return { removed: true, orderCancelled: true };
+    }
+
+    const oldSubtotal = Number(order.subtotal);
+    const oldTax = Number(order.taxAmount);
+    const newSubtotal = remaining.reduce(
+      (sum, i) => sum + Number(i.unitPriceSnapshot) * i.quantity,
+      0,
+    );
+    const taxRatio = oldSubtotal > 0 ? oldTax / oldSubtotal : 0;
+    const newTax = Math.round(newSubtotal * taxRatio * 100) / 100;
+    const newTotal = Math.round((newSubtotal + newTax) * 100) / 100;
+
+    await this.prisma.order.update({
+      where: { id: order.id },
+      data: {
+        subtotal: newSubtotal,
+        taxAmount: newTax,
+        totalAmount: newTotal,
+      },
+    });
+    return { removed: true, orderCancelled: false };
   }
 
   /** "Call waiter" / "Bring the bill". One open request per type per table. */

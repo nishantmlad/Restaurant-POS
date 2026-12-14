@@ -401,7 +401,7 @@ export function buildReceiptHtml({
   .footer { text-align: center; margin-top: 8px; font-size: 12px; font-weight: 600; color: #000; }
   @page { size: ${thermalWidth} auto; margin: 0; }
   @media print {
-    html, body { width: ${thermalWidth}; color: #000 !important; }
+    html, body { width: 100%; color: #000 !important; }
     * { color: #000 !important; }
     .no-print { display: none; }
   }

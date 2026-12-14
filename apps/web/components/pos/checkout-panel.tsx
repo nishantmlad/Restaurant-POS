@@ -9,6 +9,7 @@ import {
   Printer,
 } from "lucide-react";
 import { OrderShareActions } from "@/components/pos/order-share-actions";
+import { uuid } from "@/lib/uuid";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { StatusNote, useNoteToast } from "@/components/ui/status-note";
@@ -384,7 +385,7 @@ export function CheckoutPanel({
   const requestIdFor = (payload: unknown) => {
     const key = JSON.stringify(payload);
     if (attempt.current?.key !== key) {
-      attempt.current = { key, id: crypto.randomUUID() };
+      attempt.current = { key, id: uuid() };
     }
     return attempt.current.id;
   };

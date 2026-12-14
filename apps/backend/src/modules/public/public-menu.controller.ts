@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, UsePipes } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Query, UsePipes } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import {
@@ -54,15 +54,19 @@ export class PublicMenuController {
   @Post('menu/:qrToken/order')
   @UsePipes(new ZodValidationPipe(publicOrderSchema))
   createOrder(@Param('qrToken') qrToken: string, @Body() body: unknown) {
-    const { items, guestName, targetOrderId, newTab } = body as {
+    const { items, guestName, targetOrderId, newTab, latitude, longitude } = body as {
       items: never;
       guestName: string;
       targetOrderId?: string;
       newTab?: boolean;
+      latitude?: number;
+      longitude?: number;
     };
     return this.publicMenuService.createOrder(qrToken, items, guestName, {
       targetOrderId,
       newTab,
+      latitude,
+      longitude,
     });
   }
 
@@ -84,5 +88,15 @@ export class PublicMenuController {
       type,
       guestName,
     );
+  }
+
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Delete('menu/:qrToken/order/:orderId/items/:itemId')
+  removeOrderItem(
+    @Param('qrToken') qrToken: string,
+    @Param('orderId') orderId: string,
+    @Param('itemId') itemId: string,
+  ) {
+    return this.publicMenuService.removeOrderItem(qrToken, orderId, itemId);
   }
 }

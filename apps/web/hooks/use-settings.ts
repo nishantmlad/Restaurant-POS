@@ -68,6 +68,10 @@ export interface BranchSettings {
   googleMapsEnabled: boolean;
   googleMapsApiKey: string | null;
   googleMapsRegion: string | null;
+  qrGeofenceEnabled: boolean;
+  latitude: number | null;
+  longitude: number | null;
+  qrRadiusMeters: number;
 }
 
 export function useSettings(branchId: string | null) {
@@ -96,6 +100,10 @@ export interface PosPaymentInfo {
   googleMapsEnabled: boolean;
   googleMapsApiKey: string | null;
   googleMapsRegion: string | null;
+  qrGeofenceEnabled: boolean;
+  latitude: number | null;
+  longitude: number | null;
+  qrRadiusMeters: number;
 }
 
 export function usePosPaymentInfo(explicitBranchId?: string | null) {

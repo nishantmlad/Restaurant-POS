@@ -1,12 +1,19 @@
 "use client";
 
-import { BellRing, CheckCircle2, Leaf, Minus, Plus, Receipt, Users, UtensilsCrossed } from "lucide-react";
+import { BellRing, CheckCircle2, Leaf, Minus, Plus, Receipt, Trash2, Users, UtensilsCrossed } from "lucide-react";
 import { use, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { ModifierPickerDialog } from "@/components/pos/modifier-picker-dialog";
 import { PopBurst } from "@/components/order/pop-burst";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,6 +30,7 @@ interface PublicMenuItem {
   imageUrl?: string | null;
   price: string;
   isVeg: boolean;
+  isOutOfStock?: boolean;
   modifierGroups: {
     modifierGroup: {
       id: string;
@@ -53,6 +61,7 @@ interface PublicStatus {
     orderNumber: string;
     status: string;
     acceptance: string;
+    totalAmount?: string | number;
     guestName?: string | null;
     items: { id: string; nameSnapshot: string; quantity: number; status: string }[];
   } | null;
@@ -85,6 +94,7 @@ interface PublicMenuResponse {
   branchName: string;
   tableName: string;
   tableStatus?: string;
+  qrGeofenceEnabled?: boolean;
   categories: PublicMenuCategory[];
   activeSession?: PublicMenuSession | null;
   activeSessions?: PublicMenuSession[];
@@ -128,6 +138,8 @@ export default function PublicMenuPage({
   const sessionOrderStorageKey = `qr-session-order:${qrToken}`;
   const [cart, setCart] = useState<CartLine[]>([]);
   const [pickerItem, setPickerItem] = useState<PublicMenuItem | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [myOrderOpen, setMyOrderOpen] = useState(false);
   const queryClient = useQueryClient();
   const [placed, setPlaced] = useState<{ orderNumber: string } | null>(null);
   const [guestName, setGuestName] = useState("");
@@ -167,13 +179,13 @@ export default function PublicMenuPage({
   const boundOrderId = typeof window !== "undefined" ? localStorage.getItem(sessionOrderStorageKey) : null;
 
   // Live status of the table's tab and any pending waiter/bill request.
-  const { data: status } = useQuery({
+  const { data: status, refetch: refetchStatus } = useQuery({
     queryKey: ["public-status", qrToken, boundOrderId],
     queryFn: () =>
       api.get<PublicStatus>(
         `/public/menu/${qrToken}/status${boundOrderId ? `?orderId=${boundOrderId}` : ""}`
       ),
-    refetchInterval: 8000,
+    refetchInterval: 4000,
     enabled: !!data,
   });
 
@@ -318,12 +330,31 @@ export default function PublicMenuPage({
   });
 
   const placeOrder = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
+      let latitude: number | undefined;
+      let longitude: number | undefined;
+      if (data?.qrGeofenceEnabled) {
+        if (typeof navigator === "undefined" || !navigator.geolocation) {
+          throw new Error("Location is required to place a QR order, but your browser does not support it.");
+        }
+        const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: true,
+            timeout: 10000,
+          });
+        }).catch(() => {
+          throw new Error("Please allow location access to verify you are at the restaurant.");
+        });
+        latitude = pos.coords.latitude;
+        longitude = pos.coords.longitude;
+      }
       const boundOrderId = typeof window !== "undefined" ? localStorage.getItem(sessionOrderStorageKey) : null;
       return api.post<{ orderNumber: string; id?: string }>(`/public/menu/${qrToken}/order`, {
         guestName,
         newTab: isNewTab,
         targetOrderId: isNewTab ? undefined : (boundOrderId || undefined),
+        latitude,
+        longitude,
         items: cart.map((l) => ({
           menuItemId: l.menuItemId,
           quantity: l.quantity,
@@ -334,6 +365,7 @@ export default function PublicMenuPage({
     onSuccess: (order) => {
       setPlaced(order);
       setCart([]);
+      setPreviewOpen(false);
       setIsNewTab(false);
       hadActiveOrderRef.current = true;
       try {
@@ -344,6 +376,14 @@ export default function PublicMenuPage({
         }
       } catch {}
       queryClient.invalidateQueries({ queryKey: ["public-menu", qrToken] });
+      queryClient.invalidateQueries({ queryKey: ["public-status", qrToken] });
+    },
+  });
+
+  const removeOrderedItem = useMutation({
+    mutationFn: ({ targetOrderId, itemId }: { targetOrderId: string; itemId: string }) =>
+      api.delete(`/public/menu/${qrToken}/order/${targetOrderId}/items/${itemId}`),
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["public-status", qrToken] });
     },
   });
@@ -586,6 +626,27 @@ export default function PublicMenuPage({
                 <span className="font-semibold text-foreground"> · {guestName}</span>
               )}
             </p>
+            {status?.order && (
+              <div className="mt-3 flex justify-center">
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-9 gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-sm hover:bg-primary/90"
+                  onClick={() => {
+                    void refetchStatus();
+                    setMyOrderOpen(true);
+                  }}
+                >
+                  <Receipt className="h-3.5 w-3.5" />
+                  <span>
+                    My Order ({status.order.items.length})
+                    {status.order.totalAmount != null
+                      ? ` · ${formatCurrency(status.order.totalAmount)}`
+                      : ""}
+                  </span>
+                </Button>
+              </div>
+            )}
           </>
         )}
       </header>
@@ -651,10 +712,16 @@ export default function PublicMenuPage({
                 <div className="flex flex-col gap-3">
                   {category.items.map((item) => {
                     const quantity = quantityOfItem(item.id);
+                    const isOutOfStock = Boolean(item.isOutOfStock);
                     return (
                       <div
                         key={item.id}
-                        className="flex items-stretch gap-3.5 rounded-2xl border border-border/80 bg-card p-3 shadow-2xs transition-all hover:border-border hover:shadow-xs"
+                        className={cn(
+                          "flex items-stretch gap-3.5 rounded-2xl border border-border/80 bg-card p-3 shadow-2xs transition-all",
+                          isOutOfStock
+                            ? "opacity-60 bg-muted/30"
+                            : "hover:border-border hover:shadow-xs",
+                        )}
                       >
                         {/* Left: Food Image */}
                         <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-xl border border-border/50 bg-muted/60 sm:h-32 sm:w-32">
@@ -663,7 +730,7 @@ export default function PublicMenuPage({
                               src={item.imageUrl}
                               alt={item.name}
                               loading="lazy"
-                              className="h-full w-full object-cover"
+                              className={cn("h-full w-full object-cover", isOutOfStock && "grayscale")}
                             />
                           ) : (
                             <div className="flex h-full w-full items-center justify-center bg-muted/40 text-muted-foreground/40">
@@ -684,13 +751,19 @@ export default function PublicMenuPage({
                                     item.isVeg ? "text-success" : "text-destructive",
                                   )}
                                 />
-                                <p className="font-semibold text-sm sm:text-base text-foreground leading-snug">
+                                <p className={cn("font-semibold text-sm sm:text-base leading-snug", isOutOfStock ? "text-muted-foreground line-through" : "text-foreground")}>
                                   {item.name}
                                 </p>
                               </div>
-                              <span className="shrink-0 text-right text-sm sm:text-base font-bold tabular-nums text-foreground">
-                                {formatCurrency(item.price)}
-                              </span>
+                              {isOutOfStock ? (
+                                <span className="shrink-0 rounded-md bg-destructive/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-destructive">
+                                  Out of Stock
+                                </span>
+                              ) : (
+                                <span className="shrink-0 text-right text-sm sm:text-base font-bold tabular-nums text-foreground">
+                                  {formatCurrency(item.price)}
+                                </span>
+                              )}
                             </div>
                             {item.description && (
                               <p className="mt-1 text-xs text-muted-foreground line-clamp-2 pl-5">
@@ -717,8 +790,9 @@ export default function PublicMenuPage({
                                 <Button
                                   variant="ghost"
                                   size="icon"
+                                  disabled={isOutOfStock}
                                   className="h-6 w-6 text-primary hover:bg-primary/20"
-                                  onClick={() => handleAdd(item)}
+                                  onClick={() => !isOutOfStock && handleAdd(item)}
                                 >
                                   <Plus className="h-3.5 w-3.5" />
                                 </Button>
@@ -727,11 +801,17 @@ export default function PublicMenuPage({
                               <Button
                                 variant="outline"
                                 size="sm"
-                                className="h-8 w-full gap-1.5 rounded-lg border-primary/25 bg-primary/10 text-xs font-bold text-primary shadow-2xs hover:border-primary hover:bg-primary hover:text-primary-foreground active:scale-[0.98] transition-all"
-                                onClick={() => handleAdd(item)}
+                                disabled={isOutOfStock}
+                                className={cn(
+                                  "h-8 w-full gap-1.5 rounded-lg text-xs font-bold shadow-2xs transition-all",
+                                  isOutOfStock
+                                    ? "cursor-not-allowed border-border bg-muted text-muted-foreground"
+                                    : "border-primary/25 bg-primary/10 text-primary hover:border-primary hover:bg-primary hover:text-primary-foreground active:scale-[0.98]",
+                                )}
+                                onClick={() => !isOutOfStock && handleAdd(item)}
                               >
-                                <Plus className="h-3.5 w-3.5" />
-                                <span>{t("order.add")}</span>
+                                {!isOutOfStock && <Plus className="h-3.5 w-3.5" />}
+                                <span>{isOutOfStock ? "Out of Stock" : t("order.add")}</span>
                               </Button>
                             )}
                           </div>
@@ -770,34 +850,31 @@ export default function PublicMenuPage({
                     <span className="font-medium text-foreground">
                       {i.quantity} × {i.nameSnapshot}
                     </span>
-                    <span className="text-muted-foreground">{ITEM_STATUS_LABEL[i.status] ?? i.status}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-muted-foreground">{ITEM_STATUS_LABEL[i.status] ?? i.status}</span>
+                      {status.order?.id && i.status === "NEW" && (
+                        <button
+                          type="button"
+                          disabled={removeOrderedItem.isPending}
+                          onClick={() =>
+                            removeOrderedItem.mutate({
+                              targetOrderId: status.order!.id!,
+                              itemId: i.id,
+                            })
+                          }
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-destructive hover:bg-destructive/10 disabled:opacity-50"
+                          title="Remove item"
+                          aria-label={`Remove ${i.nameSnapshot}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
             </div>
           )}
-          <div className="flex gap-3">
-            <Button
-              variant="outline"
-              className="h-11 flex-1"
-              disabled={requestService.isPending || status.openRequests.includes("WAITER")}
-              onClick={() => requestService.mutate("WAITER")}
-            >
-              <BellRing className="mr-2 h-4 w-4" />
-              {status.openRequests.includes("WAITER") ? "Waiter is coming" : "Call waiter"}
-            </Button>
-            {status.order && (
-              <Button
-                variant="outline"
-                className="h-11 flex-1"
-                disabled={requestService.isPending || status.openRequests.includes("BILL")}
-                onClick={() => requestService.mutate("BILL")}
-              >
-                <Receipt className="mr-2 h-4 w-4" />
-                {status.openRequests.includes("BILL") ? "Bill requested" : "Request bill"}
-              </Button>
-            )}
-          </div>
         </section>
       )}
 
@@ -819,26 +896,161 @@ export default function PublicMenuPage({
         {t("order.pricesIncludeTax")}
       </footer>
 
-      {cartCount > 0 && (
-        <div className="fixed inset-x-0 bottom-0 border-t border-border bg-background px-5 py-4 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
-          <div className="mx-auto flex max-w-lg items-center gap-3">
-            <Button
-              className="h-12 flex-1"
-              disabled={placeOrder.isPending}
-              onClick={() => placeOrder.mutate()}
-            >
-              {placeOrder.isPending
-                ? t("order.placingOrder")
-                : `${t("order.placeOrder")} — ${cartCount} ${cartCount > 1 ? t("order.items") : t("order.item")} · ${formatCurrency(cartTotal)}`}
+      <Dialog open={myOrderOpen} onOpenChange={setMyOrderOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {status?.order ? `Order #${status.order.orderNumber}` : "My Order"}
+            </DialogTitle>
+          </DialogHeader>
+          {status?.order && (
+            <>
+              <div className="flex max-h-72 flex-col divide-y divide-border overflow-y-auto">
+                {status.order.items.map((i) => (
+                  <div key={i.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                    <span className="font-medium text-foreground">
+                      {i.quantity} × {i.nameSnapshot}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">
+                        {ITEM_STATUS_LABEL[i.status] ?? i.status}
+                      </span>
+                      {status.order?.id && i.status === "NEW" && (
+                        <button
+                          type="button"
+                          disabled={removeOrderedItem.isPending}
+                          onClick={() =>
+                            removeOrderedItem.mutate({
+                              targetOrderId: status.order!.id!,
+                              itemId: i.id,
+                            })
+                          }
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-destructive hover:bg-destructive/10 disabled:opacity-50"
+                          title="Remove item"
+                          aria-label={`Remove ${i.nameSnapshot}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {status.order.totalAmount != null && (
+                <div className="flex items-center justify-between border-t border-border pt-3 text-base font-bold">
+                  <span>Total Amount</span>
+                  <span className="tabular-nums">{formatCurrency(status.order.totalAmount)}</span>
+                </div>
+              )}
+            </>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setMyOrderOpen(false)}>
+              Close
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Review Your Order</DialogTitle>
+          </DialogHeader>
+          <div className="flex max-h-72 flex-col divide-y divide-border overflow-y-auto">
+            {cart.map((line) => (
+              <div key={line.key} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium text-foreground">
+                    {line.quantity} × {line.label}
+                  </p>
+                  <p className="text-xs text-muted-foreground tabular-nums">
+                    {formatCurrency(line.unitPrice)} each
+                  </p>
+                </div>
+                <span className="shrink-0 font-semibold tabular-nums text-foreground">
+                  {formatCurrency(line.unitPrice * line.quantity)}
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center justify-between border-t border-border pt-3 text-base font-bold">
+            <span>Total</span>
+            <span className="tabular-nums">{formatCurrency(cartTotal)}</span>
           </div>
           {placeOrder.isError && (
-            <p className="mx-auto mt-2 max-w-lg text-center text-xs text-destructive">
+            <p className="text-xs text-destructive">
               {placeOrder.error instanceof ApiError
                 ? placeOrder.error.message
                 : t("order.couldNotPlace")}
             </p>
           )}
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPreviewOpen(false)}
+              disabled={placeOrder.isPending}
+            >
+              Back
+            </Button>
+            <Button
+              type="button"
+              onClick={() => placeOrder.mutate()}
+              disabled={placeOrder.isPending || cartCount === 0}
+            >
+              {placeOrder.isPending ? t("order.placingOrder") : "Confirm & Place Order"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {(cartCount > 0 || status) && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-4 py-3 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur">
+          <div className="mx-auto flex max-w-lg flex-col gap-2">
+            {cartCount > 0 && (
+              <Button
+                className="h-12 w-full"
+                disabled={placeOrder.isPending}
+                onClick={() => setPreviewOpen(true)}
+              >
+                {placeOrder.isPending
+                  ? t("order.placingOrder")
+                  : `${t("order.placeOrder")} — ${cartCount} ${cartCount > 1 ? t("order.items") : t("order.item")} · ${formatCurrency(cartTotal)}`}
+              </Button>
+            )}
+            {status && (
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  className="h-10 flex-1 border-amber-500/40 bg-amber-500/10 text-xs font-semibold text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
+                  disabled={requestService.isPending || status.openRequests.includes("WAITER")}
+                  onClick={() => requestService.mutate("WAITER")}
+                >
+                  <BellRing className="mr-1.5 h-3.5 w-3.5" />
+                  {status.openRequests.includes("WAITER") ? "Waiter is coming" : "Call waiter"}
+                </Button>
+                {status.order && (
+                  <Button
+                    variant="outline"
+                    className="h-10 flex-1 border-emerald-500/40 bg-emerald-500/10 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+                    disabled={requestService.isPending || status.openRequests.includes("BILL")}
+                    onClick={() => requestService.mutate("BILL")}
+                  >
+                    <Receipt className="mr-1.5 h-3.5 w-3.5" />
+                    {status.openRequests.includes("BILL") ? "Bill requested" : "Request bill"}
+                  </Button>
+                )}
+              </div>
+            )}
+            {placeOrder.isError && (
+              <p className="text-center text-xs text-destructive">
+                {placeOrder.error instanceof ApiError
+                  ? placeOrder.error.message
+                  : t("order.couldNotPlace")}
+              </p>
+            )}
+          </div>
         </div>
       )}
     </div>
