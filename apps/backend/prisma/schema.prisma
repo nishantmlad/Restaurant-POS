@@ -1280,6 +1280,9 @@ enum OrderStatus {
 enum OrderChannel {
   STAFF
   ONLINE
+  SWIGGY
+  ZOMATO
+  URBANPIPER
 }
 
 // Accept/reject gate for online orders. NOT_REQUIRED = staff-entered or
@@ -2351,4 +2354,420 @@ model DriverCashSettlement {
   @@unique([branchId, driverId, date])
   @@index([branchId, date])
   @@map("driver_cash_settlements")
+}
+
+// ============================================================================
+// ONLINE FOOD DELIVERY AGGREGATORS (Swiggy, Zomato, UrbanPiper Middleware)
+// ============================================================================
+
+enum AggregatorIntegrationMethod {
+  DIRECT_API
+  MIDDLEWARE
+}
+
+enum AggregatorEnvironment {
+  SANDBOX
+  PRODUCTION
+}
+
+enum AggregatorConnectionStatus {
+  DISABLED
+  CONFIGURED
+  CONNECTED
+  ERROR
+}
+
+enum AggregatorSyncStatus {
+  MAPPED
+  UNMAPPED
+  SYNC_PENDING
+  SYNC_SUCCESSFUL
+  SYNC_FAILED
+}
+
+enum AggregatorOrderStatus {
+  RECEIVED
+  VALIDATING
+  PENDING_ACCEPTANCE
+  ACCEPTED
+  REJECTED
+  PREPARING
+  READY
+  PICKED_UP
+  COMPLETED
+  CANCELLED
+  FAILED
+}
+
+model AggregatorPlatform {
+  id          String   @id @default(cuid())
+  code        String   @unique // "SWIGGY" | "ZOMATO"
+  name        String
+  logoUrl     String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  connections AggregatorConnection[]
+  orders      AggregatorOrder[]
+
+  @@map("aggregator_platforms")
+}
+
+model AggregatorProvider {
+  id          String   @id @default(cuid())
+  code        String   @unique // "SWIGGY_DIRECT" | "ZOMATO_DIRECT" | "URBANPIPER"
+  name        String
+  method      AggregatorIntegrationMethod
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  connections AggregatorConnection[]
+
+  @@map("aggregator_providers")
+}
+
+model AggregatorConnection {
+  id                   String                      @id @default(cuid())
+  restaurantId         String
+  platformId           String
+  providerId           String
+  integrationName      String
+  method               AggregatorIntegrationMethod @default(DIRECT_API)
+  environment          AggregatorEnvironment       @default(SANDBOX)
+  isEnabled            Boolean                     @default(false)
+  status               AggregatorConnectionStatus  @default(DISABLED)
+  apiBaseUrl           String?
+  webhookToken         String                      @unique @default(cuid())
+  lastTestAt           DateTime?
+  lastTestMessage      String?
+  lastSyncAt           DateTime?
+  createdAt            DateTime                    @default(now())
+  updatedAt            DateTime                    @updatedAt
+
+  platform             AggregatorPlatform          @relation(fields: [platformId], references: [id])
+  provider             AggregatorProvider          @relation(fields: [providerId], references: [id])
+  credentials          AggregatorCredential?
+  outletMappings       AggregatorOutletMapping[]
+  menuVersions         AggregatorMenuVersion[]
+  syncJobs             AggregatorSyncJob[]
+  apiLogs              AggregatorApiLog[]
+  webhookEvents        AggregatorWebhookEvent[]
+  auditLogs            AggregatorAuditLog[]
+
+  @@unique([restaurantId, platformId])
+  @@index([restaurantId])
+  @@map("aggregator_connections")
+}
+
+model AggregatorCredential {
+  id                    String   @id @default(cuid())
+  connectionId          String   @unique
+  encryptedPayload      String   // AES-256-GCM JSON of secrets (clientId, clientSecret, apiKey, accessToken, refreshToken, webhookSecret)
+  keyVersion            Int      @default(1)
+  externalRestaurantId  String?
+  tokenExpiresAt        DateTime?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  connection            AggregatorConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@map("aggregator_credentials")
+}
+
+model AggregatorOutletMapping {
+  id                String   @id @default(cuid())
+  restaurantId      String
+  connectionId      String
+  branchId          String
+  externalOutletId  String
+  isActive          Boolean  @default(true)
+  storeOnline       Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  connection        AggregatorConnection        @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  categoryMappings  AggregatorCategoryMapping[]
+  itemMappings      AggregatorItemMapping[]
+  orders            AggregatorOrder[]
+
+  @@unique([connectionId, branchId])
+  @@unique([connectionId, externalOutletId])
+  @@index([restaurantId, branchId])
+  @@map("aggregator_outlet_mappings")
+}
+
+model AggregatorMenuVersion {
+  id            String               @id @default(cuid())
+  restaurantId  String
+  connectionId  String
+  versionNumber Int                  @default(1)
+  status        AggregatorSyncStatus @default(SYNC_PENDING)
+  itemCount     Int                  @default(0)
+  errorMessage  String?
+  publishedAt   DateTime?
+  createdAt     DateTime             @default(now())
+
+  connection    AggregatorConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, connectionId])
+  @@map("aggregator_menu_versions")
+}
+
+model AggregatorCategoryMapping {
+  id                   String               @id @default(cuid())
+  restaurantId         String
+  outletMappingId      String
+  categoryId           String
+  externalCategoryId   String?
+  syncStatus           AggregatorSyncStatus @default(UNMAPPED)
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  outletMapping        AggregatorOutletMapping @relation(fields: [outletMappingId], references: [id], onDelete: Cascade)
+
+  @@unique([outletMappingId, categoryId])
+  @@map("aggregator_category_mappings")
+}
+
+model AggregatorItemMapping {
+  id               String               @id @default(cuid())
+  restaurantId     String
+  outletMappingId  String
+  menuItemId       String
+  externalItemId   String?
+  syncStatus       AggregatorSyncStatus @default(UNMAPPED)
+  lastSyncedAt     DateTime?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  outletMapping    AggregatorOutletMapping   @relation(fields: [outletMappingId], references: [id], onDelete: Cascade)
+  variantMappings  AggregatorVariantMapping[]
+  modifierMappings AggregatorModifierMapping[]
+  prices           AggregatorItemPrice[]
+  availability     AggregatorItemAvailability[]
+
+  @@unique([outletMappingId, menuItemId])
+  @@map("aggregator_item_mappings")
+}
+
+model AggregatorVariantMapping {
+  id                 String   @id @default(cuid())
+  itemMappingId      String
+  variantKey         String   // e.g. "FULL" | "HALF"
+  externalVariantId  String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  itemMapping        AggregatorItemMapping @relation(fields: [itemMappingId], references: [id], onDelete: Cascade)
+
+  @@unique([itemMappingId, variantKey])
+  @@map("aggregator_variant_mappings")
+}
+
+model AggregatorModifierMapping {
+  id                  String   @id @default(cuid())
+  itemMappingId       String
+  modifierId          String
+  externalModifierId  String
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  itemMapping         AggregatorItemMapping @relation(fields: [itemMappingId], references: [id], onDelete: Cascade)
+
+  @@unique([itemMappingId, modifierId])
+  @@map("aggregator_modifier_mappings")
+}
+
+model AggregatorItemPrice {
+  id             String   @id @default(cuid())
+  itemMappingId  String
+  price          Decimal  @db.Decimal(10, 2)
+  halfPrice      Decimal? @db.Decimal(10, 2)
+  currency       String   @default("INR")
+  updatedAt      DateTime @updatedAt
+
+  itemMapping    AggregatorItemMapping @relation(fields: [itemMappingId], references: [id], onDelete: Cascade)
+
+  @@unique([itemMappingId])
+  @@map("aggregator_item_prices")
+}
+
+model AggregatorItemAvailability {
+  id             String   @id @default(cuid())
+  itemMappingId  String   @unique
+  isAvailable    Boolean  @default(true)
+  updatedAt      DateTime @updatedAt
+
+  itemMapping    AggregatorItemMapping @relation(fields: [itemMappingId], references: [id], onDelete: Cascade)
+
+  @@map("aggregator_item_availability")
+}
+
+model AggregatorOrder {
+  id                String                @id @default(cuid())
+  restaurantId      String
+  branchId          String
+  platformId        String
+  outletMappingId   String?
+  posOrderId        String?               @unique
+  externalOrderId   String
+  status            AggregatorOrderStatus @default(RECEIVED)
+  subtotal          Decimal               @db.Decimal(10, 2)
+  discountAmount    Decimal               @default(0) @db.Decimal(10, 2)
+  taxAmount         Decimal               @default(0) @db.Decimal(10, 2)
+  packagingCharge   Decimal               @default(0) @db.Decimal(10, 2)
+  deliveryCharge    Decimal               @default(0) @db.Decimal(10, 2)
+  commissionAmount  Decimal               @default(0) @db.Decimal(10, 2)
+  totalAmount       Decimal               @db.Decimal(10, 2)
+  paymentMethod     String?
+  paymentStatus     String?
+  customerName      String?
+  customerPhone     String?
+  specialNotes      String?
+  rawPayload        Json?
+  placedAt          DateTime              @default(now())
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  platform          AggregatorPlatform    @relation(fields: [platformId], references: [id])
+  outletMapping     AggregatorOutletMapping? @relation(fields: [outletMappingId], references: [id])
+  items             AggregatorOrderItem[]
+  events            AggregatorOrderEvent[]
+  reconciliation    AggregatorReconciliationRecord?
+
+  @@unique([platformId, externalOrderId])
+  @@index([restaurantId, branchId, placedAt])
+  @@map("aggregator_orders")
+}
+
+model AggregatorOrderItem {
+  id                 String   @id @default(cuid())
+  aggregatorOrderId  String
+  menuItemId         String?
+  externalItemId     String?
+  name               String
+  variantName        String?
+  quantity           Int
+  unitPrice          Decimal  @db.Decimal(10, 2)
+  totalPrice         Decimal  @db.Decimal(10, 2)
+  modifiersJson      Json?
+  specialNotes       String?
+
+  aggregatorOrder    AggregatorOrder @relation(fields: [aggregatorOrderId], references: [id], onDelete: Cascade)
+
+  @@map("aggregator_order_items")
+}
+
+model AggregatorOrderEvent {
+  id                 String   @id @default(cuid())
+  aggregatorOrderId  String
+  fromStatus         String?
+  toStatus           String
+  source             String   // "POS" | "WEBHOOK" | "SYSTEM"
+  note               String?
+  createdAt          DateTime @default(now())
+
+  aggregatorOrder    AggregatorOrder @relation(fields: [aggregatorOrderId], references: [id], onDelete: Cascade)
+
+  @@index([aggregatorOrderId, createdAt])
+  @@map("aggregator_order_events")
+}
+
+model AggregatorWebhookEvent {
+  id            String   @id @default(cuid())
+  connectionId  String
+  eventType     String
+  externalId    String?
+  signatureOk   Boolean  @default(false)
+  processed     Boolean  @default(false)
+  errorMessage  String?
+  payload       Json
+  receivedAt    DateTime @default(now())
+
+  connection    AggregatorConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([connectionId, receivedAt])
+  @@map("aggregator_webhook_events")
+}
+
+model AggregatorSyncJob {
+  id            String               @id @default(cuid())
+  restaurantId  String
+  connectionId  String
+  jobType       String               // "MENU_SYNC" | "AVAILABILITY_SYNC" | "ORDER_PULL"
+  status        AggregatorSyncStatus @default(SYNC_PENDING)
+  summary       String?
+  errorMessage  String?
+  startedAt     DateTime             @default(now())
+  finishedAt    DateTime?
+
+  connection    AggregatorConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, connectionId, startedAt])
+  @@map("aggregator_sync_jobs")
+}
+
+model AggregatorApiLog {
+  id            String   @id @default(cuid())
+  restaurantId  String
+  connectionId  String
+  direction     String   // "OUTBOUND" | "INBOUND"
+  endpoint      String
+  method        String
+  statusCode    Int?
+  durationMs    Int?
+  errorMessage  String?
+  createdAt     DateTime @default(now())
+
+  connection    AggregatorConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, connectionId, createdAt])
+  @@map("aggregator_api_logs")
+}
+
+model AggregatorIdempotencyKey {
+  id         String   @id @default(cuid())
+  scope      String   // e.g. "WEBHOOK:SWIGGY"
+  key        String
+  createdAt  DateTime @default(now())
+
+  @@unique([scope, key])
+  @@map("aggregator_idempotency_keys")
+}
+
+model AggregatorReconciliationRecord {
+  id                  String   @id @default(cuid())
+  restaurantId        String
+  aggregatorOrderId   String   @unique
+  grossAmount         Decimal  @db.Decimal(10, 2)
+  commissionAmount    Decimal  @default(0) @db.Decimal(10, 2)
+  discountAmount      Decimal  @default(0) @db.Decimal(10, 2)
+  expectedSettlement  Decimal  @db.Decimal(10, 2)
+  actualSettlement    Decimal? @db.Decimal(10, 2)
+  differenceAmount    Decimal? @db.Decimal(10, 2)
+  settledAt           DateTime?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  aggregatorOrder     AggregatorOrder @relation(fields: [aggregatorOrderId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, createdAt])
+  @@map("aggregator_reconciliation_records")
+}
+
+model AggregatorAuditLog {
+  id            String   @id @default(cuid())
+  restaurantId  String
+  connectionId  String?
+  userId        String?
+  action        String
+  details       Json?
+  createdAt     DateTime @default(now())
+
+  connection    AggregatorConnection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
+
+  @@index([restaurantId, createdAt])
+  @@map("aggregator_audit_logs")
 }

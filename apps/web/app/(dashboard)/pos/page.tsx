@@ -1,8 +1,10 @@
 "use client";
 
-import { ChevronLeft, Maximize2, Minimize2, MonitorSmartphone, ShoppingCart } from "lucide-react";
+import { BellRing, ChevronLeft, Maximize2, Minimize2, MonitorSmartphone, ShoppingCart } from "lucide-react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { toast as sonnerToast } from "sonner";
 import { StatusNote, useNoteToast } from "@/components/ui/status-note";
 import { publishDisplay, subscribeDisplayRequests } from "@/lib/customer-display";
 import { BranchNotice } from "@/components/layout/branch-notice";
@@ -11,12 +13,14 @@ import { cartLineKey, portionText, type CartLine, type Portion } from "@/compone
 import { clearDraft, switchTableDraft, type Drafts } from "@/lib/pos-drafts";
 import { CheckoutPanel } from "@/components/pos/checkout-panel";
 import { KitchenProgressWidget } from "@/components/pos/kitchen-progress-widget";
+import { OnlineOrdersDrawer } from "@/components/pos/online-orders-drawer";
 import { ModifierPickerDialog } from "@/components/pos/modifier-picker-dialog";
 import { PosTablePicker } from "@/components/pos/pos-table-picker";
 import { ProductGrid } from "@/components/pos/product-grid";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useBranch } from "@/hooks/use-branch";
+import { useNavBadges } from "@/hooks/use-nav-badges";
 import {
   getEnabledOrderTypes,
   usePosPaymentInfo,
@@ -26,6 +30,7 @@ import type { MenuItem } from "@/hooks/use-menu";
 import {
   useAddOrderItems,
   useCreateOrder,
+  useManagedOrders,
   useOpenOrdersForTable,
   type CreatedOrder,
   type OpenOrder,
@@ -45,6 +50,36 @@ export default function PosPage() {
 
 function PosPageInner() {
   const { branchId, isLoading: branchLoading } = useBranch();
+  const badges = useNavBadges();
+  const { data: pendingList } = useManagedOrders(branchId, "pending");
+  const pendingOnlineOrders = useMemo(
+    () => (pendingList ?? []).filter((o) => o.acceptance === "PENDING" && o.status !== "CANCELLED"),
+    [pendingList],
+  );
+  const pendingOnlineCount = pendingOnlineOrders.length;
+  const seenOnlineIdsRef = useRef<Set<string> | null>(null);
+
+  useEffect(() => {
+    if (!pendingList) return;
+    if (seenOnlineIdsRef.current === null) {
+      seenOnlineIdsRef.current = new Set(pendingOnlineOrders.map((o) => o.id));
+      return;
+    }
+    for (const o of pendingOnlineOrders) {
+      if (!seenOnlineIdsRef.current.has(o.id)) {
+        seenOnlineIdsRef.current.add(o.id);
+        const ch = String(o.channel);
+        const source = ch === "SWIGGY" ? "Swiggy" : ch === "ZOMATO" ? "Zomato" : "Online";
+        sonnerToast.success(`New ${source} Order #${o.orderNumber}`, {
+          description: `${o.guestName ?? "Guest"} · ${formatCurrency(o.totalAmount)}`,
+          action: {
+            label: "View",
+            onClick: () => setSelectedOnlineOrderId(o.id),
+          },
+        });
+      }
+    }
+  }, [pendingList, pendingOnlineOrders]);
   const { data: settings } = useSettings(branchId);
   const { data: posPayment } = usePosPaymentInfo();
   const enabledOrderTypes = useMemo(
@@ -53,6 +88,8 @@ function PosPageInner() {
   );
   const { note, clear: clearNote, toast } = useNoteToast();
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [onlineDrawerOpen, setOnlineDrawerOpen] = useState(false);
+  const [selectedOnlineOrderId, setSelectedOnlineOrderId] = useState<string | null>(null);
   const [timeStr, setTimeStr] = useState("");
 
   useEffect(() => {
@@ -370,12 +407,40 @@ function PosPageInner() {
               <span className="text-xs text-muted-foreground font-medium hidden sm:inline">
                 · {settings?.branch?.name ?? ""}
               </span>
-            </div>
+              <OnlineOrdersDrawer
+        branchId={branchId}
+        open={onlineDrawerOpen}
+        onOpenChange={setOnlineDrawerOpen}
+        initialOrderId={selectedOnlineOrderId}
+        onClearInitialOrder={() => setSelectedOnlineOrderId(null)}
+      />
+    </div>
             <div className="h-4 w-px bg-border hidden sm:block" />
             <KitchenProgressWidget branchId={branchId} />
-          </div>
+            <OnlineOrdersDrawer
+        branchId={branchId}
+        open={onlineDrawerOpen}
+        onOpenChange={setOnlineDrawerOpen}
+        initialOrderId={selectedOnlineOrderId}
+        onClearInitialOrder={() => setSelectedOnlineOrderId(null)}
+      />
+    </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {pendingOnlineCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setOnlineDrawerOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white shadow-md animate-pulse hover:bg-red-700"
+                title="New online / aggregator order waiting for acceptance"
+              >
+                <BellRing className="h-3.5 w-3.5" />
+                <span>Online Orders</span>
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1.5 text-[11px] font-extrabold text-red-600 tabular-nums">
+                  {pendingOnlineCount}
+                </span>
+              </button>
+            )}
             {timeStr && (
               <span className="text-xs font-semibold tabular-nums text-muted-foreground hidden md:inline px-2 py-1 rounded-md bg-secondary/50">
                 {timeStr}
@@ -403,14 +468,49 @@ function PosPageInner() {
               <span>Exit Full Screen</span>
               <kbd className="hidden sm:inline-block rounded bg-muted px-1 text-[10px] text-muted-foreground">Esc</kbd>
             </Button>
-          </div>
-        </div>
+            <OnlineOrdersDrawer
+        branchId={branchId}
+        open={onlineDrawerOpen}
+        onOpenChange={setOnlineDrawerOpen}
+        initialOrderId={selectedOnlineOrderId}
+        onClearInitialOrder={() => setSelectedOnlineOrderId(null)}
+      />
+    </div>
+          <OnlineOrdersDrawer
+        branchId={branchId}
+        open={onlineDrawerOpen}
+        onOpenChange={setOnlineDrawerOpen}
+        initialOrderId={selectedOnlineOrderId}
+        onClearInitialOrder={() => setSelectedOnlineOrderId(null)}
+      />
+    </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
             <KitchenProgressWidget branchId={branchId} />
-          </div>
+            <OnlineOrdersDrawer
+        branchId={branchId}
+        open={onlineDrawerOpen}
+        onOpenChange={setOnlineDrawerOpen}
+        initialOrderId={selectedOnlineOrderId}
+        onClearInitialOrder={() => setSelectedOnlineOrderId(null)}
+      />
+    </div>
           <div className="flex items-center gap-2 shrink-0">
+            {pendingOnlineCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setOnlineDrawerOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white shadow-md animate-pulse hover:bg-red-700"
+                title="New online / aggregator order waiting for acceptance"
+              >
+                <BellRing className="h-3.5 w-3.5" />
+                <span>Online Orders</span>
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1.5 text-[11px] font-extrabold text-red-600 tabular-nums">
+                  {pendingOnlineCount}
+                </span>
+              </button>
+            )}
             <a
               href="/customer-display"
               target="_blank"
@@ -432,8 +532,22 @@ function PosPageInner() {
               <Maximize2 className="h-3.5 w-3.5" />
               <span>Full Screen</span>
             </Button>
-          </div>
-        </div>
+            <OnlineOrdersDrawer
+        branchId={branchId}
+        open={onlineDrawerOpen}
+        onOpenChange={setOnlineDrawerOpen}
+        initialOrderId={selectedOnlineOrderId}
+        onClearInitialOrder={() => setSelectedOnlineOrderId(null)}
+      />
+    </div>
+          <OnlineOrdersDrawer
+        branchId={branchId}
+        open={onlineDrawerOpen}
+        onOpenChange={setOnlineDrawerOpen}
+        initialOrderId={selectedOnlineOrderId}
+        onClearInitialOrder={() => setSelectedOnlineOrderId(null)}
+      />
+    </div>
       )}
 
       <BranchNotice />
@@ -444,7 +558,14 @@ function PosPageInner() {
             <div>
               <h2 className="text-base font-bold text-foreground">Select Table</h2>
               <p className="text-xs text-muted-foreground">Pick a table for this order</p>
-            </div>
+              <OnlineOrdersDrawer
+        branchId={branchId}
+        open={onlineDrawerOpen}
+        onOpenChange={setOnlineDrawerOpen}
+        initialOrderId={selectedOnlineOrderId}
+        onClearInitialOrder={() => setSelectedOnlineOrderId(null)}
+      />
+    </div>
             <Button
               type="button"
               variant="outline"
@@ -454,7 +575,14 @@ function PosPageInner() {
               <ChevronLeft className="h-4 w-4 mr-1" />
               Back to menu
             </Button>
-          </div>
+            <OnlineOrdersDrawer
+        branchId={branchId}
+        open={onlineDrawerOpen}
+        onOpenChange={setOnlineDrawerOpen}
+        initialOrderId={selectedOnlineOrderId}
+        onClearInitialOrder={() => setSelectedOnlineOrderId(null)}
+      />
+    </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             <PosTablePicker
               floors={floors ?? []}
@@ -464,7 +592,14 @@ function PosPageInner() {
               onRetry={() => void floorsQuery.refetch()}
               retrying={floorsQuery.isFetching}
             />
-          </div>
+            <OnlineOrdersDrawer
+        branchId={branchId}
+        open={onlineDrawerOpen}
+        onOpenChange={setOnlineDrawerOpen}
+        initialOrderId={selectedOnlineOrderId}
+        onClearInitialOrder={() => setSelectedOnlineOrderId(null)}
+      />
+    </div>
         </Card>
       ) : (
         <div
@@ -537,7 +672,14 @@ function PosPageInner() {
               />
             )}
           </Card>
-        </div>
+          <OnlineOrdersDrawer
+        branchId={branchId}
+        open={onlineDrawerOpen}
+        onOpenChange={setOnlineDrawerOpen}
+        initialOrderId={selectedOnlineOrderId}
+        onClearInitialOrder={() => setSelectedOnlineOrderId(null)}
+      />
+    </div>
       )}
 
       {!showTablePicker && !cartOpen && (lines.length > 0 || activeOrder || existingOrder) && (
@@ -569,6 +711,13 @@ function PosPageInner() {
         onOpenChange={(open) => !open && setPickerItem(null)}
         onConfirm={handleModifierConfirm}
         allowCustom
+      />
+      <OnlineOrdersDrawer
+        branchId={branchId}
+        open={onlineDrawerOpen}
+        onOpenChange={setOnlineDrawerOpen}
+        initialOrderId={selectedOnlineOrderId}
+        onClearInitialOrder={() => setSelectedOnlineOrderId(null)}
       />
     </div>
   );

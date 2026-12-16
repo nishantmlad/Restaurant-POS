@@ -45,6 +45,7 @@ import { McpModule } from './mcp/mcp.module';
 import { SystemModule } from './system/system.module';
 import { VerifactuModule } from './modules/verifactu/verifactu.module';
 import { PaymentsModule } from './modules/payments/payments.module';
+import { AggregatorsModule } from './modules/aggregators/aggregators.module';
 
 @Module({
   imports: [
@@ -79,6 +80,7 @@ import { PaymentsModule } from './modules/payments/payments.module';
     InventoryModule,
     SettingsModule,
     PaymentsModule,
+    AggregatorsModule,
     SyncModule,
     VerifactuModule,
     UsersModule,
