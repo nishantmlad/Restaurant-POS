@@ -247,44 +247,44 @@ export default function ReportsPage() {
 
           <Card className="overflow-x-auto p-6 print:border-none print:shadow-none print:p-0">
             {/* Dedicated clean print-only letterhead header */}
-            <div className="hidden print:block mb-6 border-b-2 border-black pb-4">
-              <div className="flex items-start justify-between">
-                <div className="flex items-center gap-4">
+            <div className="hidden print:block mb-4 border-b-2 border-[#7f1d3a] pb-3">
+              <div className="flex flex-row items-start justify-between gap-4">
+                <div className="flex min-w-0 flex-1 items-start gap-3">
                   {settings?.restaurant.logoUrl && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={settings.restaurant.logoUrl}
                       alt={settings.restaurant.name}
-                      className="h-16 w-16 object-contain rounded-md"
+                      className="h-14 w-14 shrink-0 object-contain rounded-md"
                     />
                   )}
-                  <div>
-                    <h1 className="text-2xl font-bold tracking-tight text-black">
-                      {settings?.restaurant.name ?? "Restaurant POS"}
+                  <div className="min-w-0">
+                    <h1 className="text-xl font-bold tracking-tight text-[#7f1d3a]">
+                      {settings?.restaurant.name ?? "Vetron POS"}
                     </h1>
-                    <p className="text-sm text-gray-700 font-medium">
+                    <p className="text-xs text-gray-700 font-medium">
                       {settings?.branch.name ?? "Main Branch"}
                       {settings?.branch.address ? ` • ${settings.branch.address}` : ""}
                     </p>
-                    <p className="text-xs text-gray-600 font-mono">
+                    <p className="text-[11px] text-gray-600 font-mono">
                       {[
                         settings?.branch.phone ? `Ph: ${settings.branch.phone}` : null,
                         settings?.branch.gstNumber ? `GSTIN: ${settings.branch.gstNumber}` : null,
                       ]
                         .filter(Boolean)
-                        .join("  •  ")}
+                        .join("  |  ")}
                     </p>
                   </div>
                 </div>
-                <div className="text-right text-xs text-gray-600">
-                  <p className="font-semibold text-black">OFFICIAL REPORT</p>
-                  <p>Date Range: {range.from} to {range.to}</p>
-                  <p>Printed: {new Date().toLocaleDateString()} {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+                <div className="shrink-0 text-right text-[11px] text-gray-600">
+                  <p className="font-bold text-[#7f1d3a] uppercase">OFFICIAL REPORT</p>
+                  <p>Generated: {new Date().toLocaleDateString()} {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+                  <p className="font-semibold text-black">Period: {range.from} to {range.to}</p>
                 </div>
               </div>
-              <div className="mt-4 pt-2 border-t border-gray-300 flex justify-between items-baseline">
-                <h2 className="text-lg font-bold text-black uppercase tracking-wide">{activeTitle}</h2>
-                <span className="text-xs text-gray-600">Generated from Vetron POS</span>
+              <div className="mt-3 pt-2 border-t border-gray-300 flex flex-wrap justify-between items-baseline gap-1">
+                <h2 className="text-sm font-bold text-black uppercase tracking-wide">{activeTitle}</h2>
+                <span className="text-[10px] text-gray-600">Generated from Vetron POS</span>
               </div>
             </div>
 
@@ -301,9 +301,9 @@ export default function ReportsPage() {
             ) : error ? (
               <p className="text-sm text-destructive">{error instanceof ApiError ? error.message : "Could not load report"}</p>
             ) : data && data.rows.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm print:text-xs">
-                  <thead className="text-left text-xs font-semibold text-muted-foreground print:text-black border-b border-border print:border-black">
+              <div className="overflow-x-auto print:overflow-visible">
+                <table className="w-full text-sm print:text-[10px]">
+                  <thead className="text-left text-xs print:text-[10px] font-semibold text-muted-foreground print:text-black border-b border-border print:border-black">
                     <tr>
                       {data.columns.map((c, colIndex) => {
                         const isNumeric = isNumericCol[colIndex];
@@ -311,7 +311,7 @@ export default function ReportsPage() {
                           <th
                             key={c}
                             className={cn(
-                              "py-2.5 pr-4 font-semibold print:py-1.5",
+                              "py-2.5 pr-4 font-semibold print:py-1 print:pr-1.5",
                               isNumeric && colIndex > 0 ? "text-right" : "text-left"
                             )}
                           >

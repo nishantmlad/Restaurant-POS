@@ -469,11 +469,16 @@ function OrderStatusDisplayPageInner({
                     key={item.orderNumber}
                     className="flex flex-col items-center justify-center rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-center transition hover:scale-[1.02] shadow-sm"
                   >
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-200/70">
+                      Token
+                    </span>
                     <span className="font-mono text-4xl font-black tracking-tight text-amber-300 tabular-nums">
                       {item.token}
                     </span>
-                    <span className="mt-1 text-[11px] font-semibold text-amber-200/70 truncate max-w-full">
-                      {item.table ? item.table : item.type.replace("_", " ")}
+                    <span className="mt-1 text-[11px] font-semibold text-amber-200/80 truncate max-w-full">
+                      {item.table
+                        ? `Table ${item.table.replace(/^#/, "")}`
+                        : item.type.replace("_", " ")}
                     </span>
                   </div>
                 ))}
@@ -531,11 +536,16 @@ function OrderStatusDisplayPageInner({
                     <span className="absolute -top-2.5 rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-950">
                       Collect
                     </span>
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-200/70">
+                      Token
+                    </span>
                     <span className="font-mono text-5xl font-black tracking-tight text-emerald-300 tabular-nums">
                       {item.token}
                     </span>
                     <span className="mt-1 text-xs font-bold text-emerald-200/90 truncate max-w-full">
-                      {item.table ? item.table : item.type.replace("_", " ")}
+                      {item.table
+                        ? `Table ${item.table.replace(/^#/, "")}`
+                        : item.type.replace("_", " ")}
                     </span>
                   </div>
                 ))}
@@ -557,7 +567,7 @@ function OrderStatusDisplayPageInner({
           </span>
         </div>
         <div className="font-mono text-[11px] text-slate-500">
-          Auto-updates Live &bull; Powered by G nine POS
+          Auto-updates Live &bull; Powered by Vetron POS
         </div>
       </footer>
 

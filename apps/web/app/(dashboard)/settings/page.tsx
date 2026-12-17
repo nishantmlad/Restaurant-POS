@@ -186,6 +186,7 @@ export default function SettingsPage() {
 
             <GoogleMapsCard key={`gmaps-${data.branch.id}`} branchId={branchId} branch={data.branch} />
             <QrGeofenceCard key={`qr-geo-${data.branch.id}`} branchId={branchId} branch={data.branch} />
+            <VoiceOrderingCard key={`voice-${data.branch.id}`} branchId={branchId} branch={data.branch} />
 
             <KioskCard key={`kiosk-${data.branch.id}`} branchId={branchId} branch={data.branch} />
 
@@ -389,6 +390,48 @@ function GoogleMapsCard({
           </div>
         </form>
       )}
+    </Card>
+  );
+}
+
+function VoiceOrderingCard({
+  branchId,
+  branch,
+}: {
+  branchId: string | null;
+  branch: { voiceOrderingEnabled: boolean };
+}) {
+  const update = useUpdateBranchSettings(branchId);
+  const toggle = (value: boolean) =>
+    update.mutate(
+      { voiceOrderingEnabled: value },
+      {
+        onSuccess: () =>
+          toast.success(value ? "Speak to Add enabled on POS" : "Speak to Add disabled"),
+        onError: (err) => toast.error(err instanceof Error ? err.message : "Could not save"),
+      },
+    );
+
+  return (
+    <Card className="flex flex-col gap-2 p-6">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-[18px] font-medium text-foreground">Speak to Add (Voice Ordering)</h2>
+          <p className="text-sm text-muted-foreground">
+            Show a microphone button on the POS search bar so staff can speak item names to add them to the cart (requires HTTPS or localhost).
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="text-xs font-medium text-muted-foreground">
+            {branch.voiceOrderingEnabled ? "Enabled" : "Disabled"}
+          </span>
+          <Switch
+            checked={branch.voiceOrderingEnabled}
+            disabled={update.isPending}
+            onCheckedChange={toggle}
+          />
+        </div>
+      </div>
     </Card>
   );
 }

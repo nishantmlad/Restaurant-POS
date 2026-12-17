@@ -10,6 +10,7 @@ const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:4001";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  devIndicators: false,
   allowedDevOrigins: [
     "192.168.1.89",
     "192.168.1.89:3000",

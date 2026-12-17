@@ -611,7 +611,11 @@ function PosPageInner() {
           )}
         >
           <Card className={cn("min-h-0 overflow-hidden", isFullscreen ? "p-2.5 sm:p-3.5" : "p-3 sm:p-4")}>
-            <ProductGrid branchId={branchId} onSelect={handleSelect} />
+            <ProductGrid
+              branchId={branchId}
+              onSelect={handleSelect}
+              voiceOrderingEnabled={Boolean(settings?.branch?.voiceOrderingEnabled)}
+            />
           </Card>
 
           <Card

@@ -81,6 +81,7 @@ export class SettingsService {
         dineInEnabled: true,
         takeawayEnabled: true,
         deliveryEnabled: true,
+        voiceOrderingEnabled: true,
         restaurant: { select: { name: true } },
       },
     });

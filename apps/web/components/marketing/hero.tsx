@@ -49,10 +49,9 @@ export function Hero({ isSetup = false }: { isSetup?: boolean }) {
           transition={{ duration: 0.4, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
           className="mt-6 max-w-2xl text-balance text-lg text-muted-foreground sm:text-xl"
         >
-          POS, kitchen display, tables, reservations, inventory, and CRM — one
-          self-hosted stack that runs on your own LAN. No subscription, no
-          forced cloud dependency, no vendor lock-in. Your orders, your
-          customers&rsquo; data, your server.
+          POS, kitchen display, tables, reservations, inventory, CRM, and
+          Swiggy &amp; Zomato integrations — one complete restaurant platform
+          built for speed, reliability, and multi-branch scale.
         </motion.p>
 
         <motion.div
@@ -66,7 +65,7 @@ export function Hero({ isSetup = false }: { isSetup?: boolean }) {
             className="h-11 px-6 text-[15px]"
             render={<Link href={isSetup ? "/login" : "/signup"} />}
           >
-            {isSetup ? "Sign in to Dashboard" : "Get started free"}
+            {isSetup ? "Sign in to Dashboard" : "Get Started"}
             <ArrowRight className="size-4" data-icon="inline-end" />
           </Button>
           <Button

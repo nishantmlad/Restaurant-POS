@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search, X } from "lucide-react";
+import { Mic, MicOff, Search, X } from "lucide-react";
+import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { QueryError } from "@/components/ui/query-error";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,13 +13,16 @@ import { cn } from "@/lib/utils";
 export function ProductGrid({
   branchId,
   onSelect,
+  voiceOrderingEnabled = false,
 }: {
   branchId: string | null;
   onSelect: (item: MenuItem) => void;
+  voiceOrderingEnabled?: boolean;
 }) {
   const { data: categories } = useCategories(branchId);
   const [activeCategoryId, setActiveCategoryId] = useState<string | undefined>(undefined);
   const [search, setSearch] = useState("");
+  const [listening, setListening] = useState(false);
   const { data: items, isLoading, isError, error, refetch, isFetching } = useMenuItems(branchId, activeCategoryId);
 
   const filtered = useMemo(() => {
@@ -61,6 +65,64 @@ export function ProductGrid({
               aria-label="Clear search"
             >
               <X className="h-3 w-3" />
+            </button>
+          )}
+          {voiceOrderingEnabled && (
+            <button
+              type="button"
+              onClick={() => {
+                const SR =
+                  (window as any).SpeechRecognition ||
+                  (window as any).webkitSpeechRecognition;
+                if (!SR) {
+                  toast.error("Voice ordering is not supported in this browser (requires Chrome + HTTPS/localhost).");
+                  return;
+                }
+                const recognition = new SR();
+                recognition.lang = "en-IN";
+                recognition.interimResults = false;
+                recognition.maxAlternatives = 1;
+                setListening(true);
+                recognition.onresult = (event: any) => {
+                  const transcript = String(event.results?.[0]?.[0]?.transcript ?? "").trim();
+                  setListening(false);
+                  if (!transcript) return;
+                  const matchQty = transcript.match(/^(\d+)\s+(.+)$/);
+                  const qty = matchQty ? Math.min(20, Math.max(1, Number(matchQty[1]))) : 1;
+                  const query = (matchQty ? matchQty[2] : transcript).toLowerCase();
+                  const available = (items ?? []).filter((i) => !i.isOutOfStock);
+                  const found =
+                    available.find((i) => i.name.toLowerCase() === query) ??
+                    available.find((i) => i.name.toLowerCase().includes(query)) ??
+                    available.find((i) => query.split(/\s+/).every((w) => i.name.toLowerCase().includes(w)));
+                  if (!found) {
+                    setSearch(matchQty ? matchQty[2] : transcript);
+                    toast.error(`No menu item matched "${transcript}"`);
+                    return;
+                  }
+                  for (let k = 0; k < qty; k++) {
+                    onSelect(found);
+                  }
+                  toast.success(`Added ${qty} × ${found.name}`);
+                };
+                recognition.onerror = () => {
+                  setListening(false);
+                  toast.error("Could not capture voice — check microphone permission (HTTPS/localhost required).");
+                };
+                recognition.onend = () => setListening(false);
+                recognition.start();
+              }}
+              className={cn(
+                "absolute top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-md transition-colors",
+                search ? "right-9" : "right-2",
+                listening
+                  ? "bg-red-600 text-white animate-pulse"
+                  : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+              )}
+              title="Speak to add item"
+              aria-label="Speak to add item"
+            >
+              {listening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
             </button>
           )}
         </div>

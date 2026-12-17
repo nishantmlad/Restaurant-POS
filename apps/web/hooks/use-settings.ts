@@ -72,6 +72,7 @@ export interface BranchSettings {
   latitude: number | null;
   longitude: number | null;
   qrRadiusMeters: number;
+  voiceOrderingEnabled: boolean;
 }
 
 export function useSettings(branchId: string | null) {
@@ -104,6 +105,7 @@ export interface PosPaymentInfo {
   latitude: number | null;
   longitude: number | null;
   qrRadiusMeters: number;
+  voiceOrderingEnabled: boolean;
 }
 
 export function usePosPaymentInfo(explicitBranchId?: string | null) {

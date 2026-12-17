@@ -152,6 +152,7 @@ export const branchSettingsSchema = z.object({
   latitude: z.coerce.number().min(-90).max(90).optional().nullable(),
   longitude: z.coerce.number().min(-180).max(180).optional().nullable(),
   qrRadiusMeters: z.coerce.number().int().min(10).max(5000).optional(),
+  voiceOrderingEnabled: z.boolean().optional(),
 });
 export type BranchSettingsDto = z.infer<typeof branchSettingsSchema>;
 

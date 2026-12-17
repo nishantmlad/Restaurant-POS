@@ -1,11 +1,11 @@
 "use client";
 
-import { Github, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Logo } from "@/components/layout/logo";
 import { Button } from "@/components/ui/button";
-import { downloadHref } from "@/lib/downloads";
+import { usePublicBranding } from "@/hooks/use-settings";
 
 const links = [
   { href: "#product", label: "Product" },
@@ -17,12 +17,22 @@ const links = [
 
 export function MarketingNav({ isSetup = false }: { isSetup?: boolean }) {
   const [open, setOpen] = useState(false);
+  const { data: branding } = usePublicBranding();
 
   return (
     <header className="sticky top-0 z-50 border-b border-border/60 bg-background/80 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <Link href="/" className="flex items-center gap-2.5">
-          <Logo size={30} />
+          {branding?.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- uploaded branding asset
+            <img
+              src={branding.logoUrl}
+              alt={branding.name ?? "Vetron POS"}
+              className="h-8 w-8 rounded-lg object-contain"
+            />
+          ) : (
+            <Logo size={30} />
+          )}
           <span className="text-[15px] font-semibold tracking-tight text-foreground">
             Vetron POS
           </span>
@@ -41,22 +51,15 @@ export function MarketingNav({ isSetup = false }: { isSetup?: boolean }) {
         </nav>
 
         <div className="hidden items-center gap-2 md:flex">
-          <a
-            href={downloadHref("github")}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <Github className="size-4" />
-            GitHub
-          </a>
           <Button variant="ghost" size="default" render={<Link href="/login" />}>
             Sign in
           </Button>
           <Button
             variant="default"
             size="default"
-            render={<Link href={isSetup ? "/login" : "/signup"} />}
+            render={<a href="#contact" />}
           >
-            {isSetup ? "Open Dashboard" : "Get started free"}
+            Contact Us
           </Button>
         </div>
 

@@ -163,7 +163,8 @@ model Branch {
   qrGeofenceEnabled Boolean  @default(false)
   latitude          Decimal? @db.Decimal(10, 7)
   longitude         Decimal? @db.Decimal(10, 7)
-  qrRadiusMeters    Int      @default(100)
+  qrRadiusMeters       Int      @default(100)
+  voiceOrderingEnabled Boolean  @default(false)
 
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
