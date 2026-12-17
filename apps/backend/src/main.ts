@@ -163,8 +163,8 @@ async function bootstrap() {
     process.env.ENABLE_SWAGGER === 'true'
   ) {
     const config = new DocumentBuilder()
-      .setTitle('Vetron OrderRestro API')
-      .setDescription('REST API for the Vetron OrderRestro management system')
+      .setTitle('Vetron POS API')
+      .setDescription('REST API for the Vetron POS management system')
       .setVersion('1.0')
       .addCookieAuth('nodedr_session')
       .build();
@@ -181,7 +181,7 @@ async function bootstrap() {
   const port = process.env.PORT ?? 4001;
   await app.listen(port, '0.0.0.0');
   console.log(
-    `Vetron OrderRestro API listening on :${port} (docs at /api/docs)`,
+    `Vetron POS API listening on :${port} (docs at /api/docs)`,
   );
 }
 void bootstrap();

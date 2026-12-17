@@ -356,7 +356,7 @@ public static class RawWinSpool {
     }
     try {
       DOCINFO di = new DOCINFO();
-      di.pDocName = "OrderRestro ESC/POS";
+      di.pDocName = "Vetron POS ESC/POS";
       di.pDataType = "RAW";
       int jobId = StartDocPrinter(hPrinter, 1, di);
       if (jobId == 0) {

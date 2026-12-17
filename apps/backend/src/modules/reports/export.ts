@@ -61,7 +61,7 @@ export async function buildXlsx(
   branding?: ReportBranding,
 ): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = branding?.restaurantName || 'Vetron OrderRestro';
+  wb.creator = branding?.restaurantName || 'Vetron POS';
   const ws = wb.addWorksheet(r.title.slice(0, 31));
 
   // If logo exists, embed in Excel header

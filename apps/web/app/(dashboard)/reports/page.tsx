@@ -284,7 +284,7 @@ export default function ReportsPage() {
               </div>
               <div className="mt-4 pt-2 border-t border-gray-300 flex justify-between items-baseline">
                 <h2 className="text-lg font-bold text-black uppercase tracking-wide">{activeTitle}</h2>
-                <span className="text-xs text-gray-600">Generated from Vetron OrderRestro</span>
+                <span className="text-xs text-gray-600">Generated from Vetron POS</span>
               </div>
             </div>
 
