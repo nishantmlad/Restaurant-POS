@@ -201,6 +201,17 @@ export function OnlineOrdersDrawer({
                     </span>
                   </div>
                 )}
+                <div>
+                  Payment:{" "}
+                  <span className="font-medium text-foreground">
+                    {(activeSelected as { paymentStatus?: string | null }).paymentStatus === "PAID" ||
+                    String(activeSelected.channel) === "SWIGGY" ||
+                    String(activeSelected.channel) === "ZOMATO" ||
+                    String(activeSelected.channel) === "URBANPIPER"
+                      ? "Prepaid (Online)"
+                      : "Pay at Counter / COD"}
+                  </span>
+                </div>
               </div>
               <div className="flex max-h-64 flex-col divide-y divide-border overflow-y-auto">
                 {activeSelected.items.map((it) => (

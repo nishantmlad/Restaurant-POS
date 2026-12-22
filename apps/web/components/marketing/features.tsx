@@ -54,18 +54,6 @@ const features = [
     description:
       "Granular, individually toggleable permissions and strict multi-tenant isolation — never a hardcoded role check.",
   },
-  {
-    icon: GitBranch,
-    title: "Open source, no lock-in",
-    description:
-      "AGPL-3.0 licensed. Self-host on Docker, CasaOS/ZimaOS, or a Windows client — your data never has to leave your building.",
-  },
-  {
-    icon: Plug,
-    title: "API & MCP integrations",
-    description:
-      "Connect an MCP client like Claude Desktop with your own permissions, or issue a scoped API key so your website can browse the menu, place orders, and book tables through Vetron POS directly.",
-  },
 ];
 
 export function Features() {

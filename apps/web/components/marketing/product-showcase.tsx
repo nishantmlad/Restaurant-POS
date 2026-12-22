@@ -1,7 +1,6 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import Image from "next/image";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { Reveal } from "@/components/marketing/reveal";
@@ -27,7 +26,7 @@ export function ProductShowcase() {
           See it in action
         </h2>
         <p className="mt-4 text-lg text-muted-foreground">
-          The actual app — no staged demo data, no Photoshop.
+          One unified workspace for billing, kitchen tickets, table service, and live analytics.
         </p>
       </Reveal>
 
@@ -64,7 +63,7 @@ export function ProductShowcase() {
             <span className="size-2.5 rounded-full bg-warning/50" />
             <span className="size-2.5 rounded-full bg-success/50" />
           </div>
-          <div className="relative aspect-[1440/900] w-full bg-muted/20">
+          <div className="w-full bg-muted/20">
             <AnimatePresence mode="wait">
               <motion.div
                 key={current.id}
@@ -72,15 +71,12 @@ export function ProductShowcase() {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                className="absolute inset-0"
               >
-                <Image
+                {/* eslint-disable-next-line @next/next/no-img-element -- local product screenshots with varying aspect ratios */}
+                <img
                   src={current.src}
                   alt={`${current.label} screen`}
-                  fill
-                  sizes="(min-width: 1024px) 1024px, 100vw"
-                  className="object-cover object-top"
-                  priority={current.id === "dashboard"}
+                  className="block h-auto w-full"
                 />
               </motion.div>
             </AnimatePresence>
