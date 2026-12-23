@@ -16,7 +16,7 @@ export function ProductGrid({
   voiceOrderingEnabled = false,
 }: {
   branchId: string | null;
-  onSelect: (item: MenuItem) => void;
+  onSelect: (item: MenuItem, qty?: number) => void;
   voiceOrderingEnabled?: boolean;
 }) {
   const { data: categories } = useCategories(branchId);
@@ -87,22 +87,49 @@ export function ProductGrid({
                   const transcript = String(event.results?.[0]?.[0]?.transcript ?? "").trim();
                   setListening(false);
                   if (!transcript) return;
-                  const matchQty = transcript.match(/^(\d+)\s+(.+)$/);
-                  const qty = matchQty ? Math.min(20, Math.max(1, Number(matchQty[1]))) : 1;
-                  const query = (matchQty ? matchQty[2] : transcript).toLowerCase();
+                  const WORD_NUMS: Record<string, number> = {
+                    one: 1, a: 1, an: 1, ek: 1,
+                    two: 2, to: 2, too: 2, do: 2,
+                    three: 3, teen: 3,
+                    four: 4, for: 4, char: 4,
+                    five: 5, paanch: 5,
+                    six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+                  };
+                  const toQty = (tok: string): number | null => {
+                    if (/^\d+$/.test(tok)) return Math.min(20, Math.max(1, Number(tok)));
+                    return WORD_NUMS[tok.toLowerCase()] ?? null;
+                  };
+                  const tokens = transcript
+                    .toLowerCase()
+                    .replace(/[^\w\s]/g, " ")
+                    .split(/\s+/)
+                    .filter((t) => t && !["add", "please", "plate", "plates", "piece", "pieces"].includes(t));
+
+                  let qty = 1;
+                  let queryTokens = tokens;
+                  if (tokens.length > 1) {
+                    const firstQty = toQty(tokens[0]);
+                    const lastQty = toQty(tokens[tokens.length - 1]);
+                    if (firstQty !== null) {
+                      qty = firstQty;
+                      queryTokens = tokens.slice(1);
+                    } else if (lastQty !== null) {
+                      qty = lastQty;
+                      queryTokens = tokens.slice(0, -1);
+                    }
+                  }
+                  const query = queryTokens.join(" ").trim();
                   const available = (items ?? []).filter((i) => !i.isOutOfStock);
                   const found =
                     available.find((i) => i.name.toLowerCase() === query) ??
                     available.find((i) => i.name.toLowerCase().includes(query)) ??
-                    available.find((i) => query.split(/\s+/).every((w) => i.name.toLowerCase().includes(w)));
+                    available.find((i) => queryTokens.every((w) => i.name.toLowerCase().includes(w)));
                   if (!found) {
-                    setSearch(matchQty ? matchQty[2] : transcript);
+                    setSearch(query || transcript);
                     toast.error(`No menu item matched "${transcript}"`);
                     return;
                   }
-                  for (let k = 0; k < qty; k++) {
-                    onSelect(found);
-                  }
+                  onSelect(found, qty);
                   toast.success(`Added ${qty} × ${found.name}`);
                 };
                 recognition.onerror = () => {

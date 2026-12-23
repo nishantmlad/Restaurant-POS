@@ -249,12 +249,17 @@ function PosPageInner() {
     });
   };
 
-  const handleSelect = (item: MenuItem) => {
+  const pendingVoiceQtyRef = useRef(1);
+
+  const handleSelect = (item: MenuItem, qty = 1) => {
     if (item.modifierGroups.length > 0 || item.halfPrice != null) {
+      pendingVoiceQtyRef.current = qty;
       setPickerItem(item);
       return;
     }
-    addLine(item.id, item.name, Number(item.price), [], "");
+    for (let k = 0; k < qty; k++) {
+      addLine(item.id, item.name, Number(item.price), [], "");
+    }
   };
 
   const handleModifierConfirm = (modifierIds: string[], modifierLabel: string, portion?: Portion) => {
@@ -268,14 +273,18 @@ function PosPageInner() {
     const base =
       portion?.customPrice ??
       (portion?.kind === "HALF" ? Number(pickerItem.halfPrice) : Number(pickerItem.price));
-    addLine(
-      pickerItem.id,
-      portion ? `${pickerItem.name} (${portionText(portion)})` : pickerItem.name,
-      base + modifierTotal,
-      modifierIds,
-      modifierLabel,
-      portion,
-    );
+    const qty = pendingVoiceQtyRef.current;
+    pendingVoiceQtyRef.current = 1;
+    for (let k = 0; k < qty; k++) {
+      addLine(
+        pickerItem.id,
+        portion ? `${pickerItem.name} (${portionText(portion)})` : pickerItem.name,
+        base + modifierTotal,
+        modifierIds,
+        modifierLabel,
+        portion,
+      );
+    }
   };
 
   const updateQuantity = (key: string, delta: number) => {
