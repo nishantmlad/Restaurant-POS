@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import { Reveal } from "@/components/marketing/reveal";
 import { Button } from "@/components/ui/button";
@@ -75,11 +76,21 @@ export function FaqLaunchSection() {
                       )}
                     />
                   </button>
-                  {isOpen && (
-                    <div className="border-t border-border/60 px-5 py-3.5 text-sm leading-relaxed text-muted-foreground">
-                      {item.a}
-                    </div>
-                  )}
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                        className="overflow-hidden"
+                      >
+                        <div className="border-t border-border/60 px-5 py-3.5 text-sm leading-relaxed text-muted-foreground">
+                          {item.a}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
               );
             })}

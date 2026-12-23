@@ -118,7 +118,7 @@ export function HowItHelps() {
           {cards.map((c) => (
             <RevealItem
               key={c.title}
-              className="flex flex-col rounded-xl border border-border/70 bg-card p-6 shadow-2xs transition-all hover:border-primary/40 hover:shadow-sm"
+              className="group flex flex-col rounded-xl border border-border/70 bg-card p-6 shadow-2xs transition-all duration-200 hover:-translate-y-1 hover:border-primary/50 hover:shadow-md"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">

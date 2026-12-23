@@ -55,7 +55,7 @@ export function WhereWeServe() {
               <RevealItem key={s.slug}>
                 <Link
                   href={`/for/${s.slug}`}
-                  className="group flex items-start justify-between gap-3 rounded-xl border border-border/70 bg-card p-5 shadow-2xs transition-all hover:border-primary/40 hover:shadow-sm"
+                  className="group flex items-start justify-between gap-3 rounded-xl border border-border/70 bg-card p-5 shadow-2xs transition-all duration-200 hover:-translate-y-1 hover:border-primary/50 hover:shadow-md"
                 >
                   <div className="flex items-start gap-3.5 min-w-0">
                     <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">

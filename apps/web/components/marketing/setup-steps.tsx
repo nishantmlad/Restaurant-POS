@@ -44,7 +44,7 @@ export function SetupSteps() {
           {steps.map((s) => (
             <RevealItem
               key={s.num}
-              className="flex flex-col rounded-xl border border-border/70 bg-card p-6 shadow-2xs transition-all hover:border-primary/40 hover:shadow-sm"
+              className="group flex flex-col rounded-xl border border-border/70 bg-card p-6 shadow-2xs transition-all duration-200 hover:-translate-y-1 hover:border-primary/50 hover:shadow-md"
             >
               <span className="inline-flex size-10 items-center justify-center rounded-lg bg-primary/10 text-sm font-bold text-primary">
                 {s.num}
