@@ -15,6 +15,7 @@ import { MarketingNav } from "@/components/marketing/marketing-nav";
 import { ProductShowcase } from "@/components/marketing/product-showcase";
 import { ComparisonSection } from "@/components/marketing/comparison-section";
 import { FaqLaunchSection } from "@/components/marketing/faq-launch-section";
+import { FloatingActions } from "@/components/marketing/floating-actions";
 import { SetupSteps } from "@/components/marketing/setup-steps";
 import { WhereWeServe } from "@/components/marketing/where-we-serve";
 import { useSetupStatus } from "@/hooks/use-setup-status";
@@ -50,6 +51,7 @@ export default function MarketingHomePage() {
 
         </main>
         <MarketingFooter />
+        <FloatingActions />
       </div>
     </MotionConfig>
   );
