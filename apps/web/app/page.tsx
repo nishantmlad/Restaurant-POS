@@ -12,6 +12,7 @@ import { HowItHelps } from "@/components/marketing/how-it-helps";
 import { OfflineBillingSection } from "@/components/marketing/offline-billing-section";
 import { MarketingFooter } from "@/components/marketing/marketing-footer";
 import { MarketingNav } from "@/components/marketing/marketing-nav";
+import { OrderFlowSection } from "@/components/marketing/order-flow-section";
 import { ProductShowcase } from "@/components/marketing/product-showcase";
 import { ComparisonSection } from "@/components/marketing/comparison-section";
 import { FaqLaunchSection } from "@/components/marketing/faq-launch-section";
@@ -38,6 +39,7 @@ export default function MarketingHomePage() {
           <div id="product">
             <ProductShowcase />
           </div>
+          <OrderFlowSection />
           <HowItHelps />
           <OfflineBillingSection />
           <WhereWeServe />
