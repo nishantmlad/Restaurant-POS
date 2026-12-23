@@ -7,12 +7,16 @@ import {
   BlogSection,
   ContactSection,
 } from "@/components/marketing/extra-sections";
-import { Features } from "@/components/marketing/features";
 import { Hero } from "@/components/marketing/hero";
+import { HowItHelps } from "@/components/marketing/how-it-helps";
+import { OfflineBillingSection } from "@/components/marketing/offline-billing-section";
 import { MarketingFooter } from "@/components/marketing/marketing-footer";
 import { MarketingNav } from "@/components/marketing/marketing-nav";
 import { ProductShowcase } from "@/components/marketing/product-showcase";
-import { SecuritySection } from "@/components/marketing/security-section";
+import { ComparisonSection } from "@/components/marketing/comparison-section";
+import { FaqLaunchSection } from "@/components/marketing/faq-launch-section";
+import { SetupSteps } from "@/components/marketing/setup-steps";
+import { WhereWeServe } from "@/components/marketing/where-we-serve";
 import { useSetupStatus } from "@/hooks/use-setup-status";
 
 export default function MarketingHomePage() {
@@ -33,10 +37,15 @@ export default function MarketingHomePage() {
           <div id="product">
             <ProductShowcase />
           </div>
-          <Features />
+          <HowItHelps />
+          <OfflineBillingSection />
+          <WhereWeServe />
+          <SetupSteps />
+          <ComparisonSection />
+
           <BlogSection />
           <AboutSection />
-          <SecuritySection />
+          <FaqLaunchSection />
           <ContactSection />
 
         </main>

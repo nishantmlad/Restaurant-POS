@@ -8,11 +8,12 @@ import { Button } from "@/components/ui/button";
 import { usePublicBranding } from "@/hooks/use-settings";
 
 const links = [
-  { href: "#product", label: "Product" },
-  { href: "#features", label: "Features" },
-  { href: "#blog", label: "Blog" },
-  { href: "#about", label: "About" },
-  { href: "#contact", label: "Contact" },
+  { href: "/#product", label: "Product" },
+  { href: "/#features", label: "Features" },
+  { href: "/#where-we-serve", label: "Kitchens" },
+  { href: "/#compare", label: "Compare" },
+  { href: "/#faq", label: "FAQ" },
+  { href: "/#contact", label: "Contact" },
 ];
 
 export function MarketingNav({ isSetup = false }: { isSetup?: boolean }) {
@@ -45,6 +46,16 @@ export function MarketingNav({ isSetup = false }: { isSetup?: boolean }) {
             <a
               key={l.href}
               href={l.href}
+              onClick={(e) => {
+                if (typeof window !== "undefined" && window.location.pathname === "/") {
+                  const id = l.href.replace(/^\/#/, "");
+                  const el = document.getElementById(id);
+                  if (el) {
+                    e.preventDefault();
+                    el.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }
+                }
+              }}
               className="text-sm text-muted-foreground transition-colors hover:text-foreground"
             >
               {l.label}

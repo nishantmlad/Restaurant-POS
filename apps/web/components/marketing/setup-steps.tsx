@@ -1,0 +1,60 @@
+import { Reveal, RevealGroup, RevealItem } from "@/components/marketing/reveal";
+
+const steps = [
+  {
+    num: "01",
+    title: "Create Your Outlet",
+    description:
+      "Enter your restaurant name, branches, tables, and GST details. Your Vetron POS setup is ready in under 60 seconds.",
+  },
+  {
+    num: "02",
+    title: "Build Your Menu",
+    description:
+      "Add categories, dishes, Half/Full portions, modifiers, and photos — or set separate Swiggy & Zomato prices.",
+  },
+  {
+    num: "03",
+    title: "Place Table QR Stands",
+    description:
+      "Print clean table QR codes in 1 click. Place them on tables for instant guest scanning and self-ordering.",
+  },
+  {
+    num: "04",
+    title: "Receive Orders Live",
+    description:
+      "Open POS & KDS on any phone, tablet, or counter PC. Accept dine-in, QR, Swiggy, and Zomato orders live.",
+  },
+];
+
+export function SetupSteps() {
+  return (
+    <section className="px-4 py-20 sm:px-6">
+      <div className="mx-auto max-w-6xl">
+        <Reveal className="mx-auto max-w-2xl text-center">
+          <p className="text-xs font-semibold uppercase tracking-widest text-primary">
+            Simple 5-Minute Setup
+          </p>
+          <h2 className="mt-2 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+            4 Simple Steps
+          </h2>
+        </Reveal>
+
+        <RevealGroup className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {steps.map((s) => (
+            <RevealItem
+              key={s.num}
+              className="flex flex-col rounded-xl border border-border/70 bg-card p-6 shadow-2xs transition-all hover:border-primary/40 hover:shadow-sm"
+            >
+              <span className="inline-flex size-10 items-center justify-center rounded-lg bg-primary/10 text-sm font-bold text-primary">
+                {s.num}
+              </span>
+              <h3 className="mt-4 text-base font-semibold text-foreground">{s.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{s.description}</p>
+            </RevealItem>
+          ))}
+        </RevealGroup>
+      </div>
+    </section>
+  );
+}
