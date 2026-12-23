@@ -90,6 +90,14 @@ export class PublicMenuController {
     );
   }
 
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('contact')
+  submitContact(
+    @Body() body: { name?: string; email?: string; phone?: string; message?: string },
+  ) {
+    return this.publicMenuService.sendContactInquiry(body);
+  }
+
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Delete('menu/:qrToken/order/:orderId/items/:itemId')
   removeOrderItem(

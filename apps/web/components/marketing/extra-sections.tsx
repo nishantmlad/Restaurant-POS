@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
+import { api, ApiError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -146,14 +147,32 @@ export function ContactSection() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    toast.success(`Thanks${name.trim() ? `, ${name.trim()}` : ""}! Your inquiry has been received.`);
-    setName("");
-    setEmail("");
-    setPhone("");
-    setMessage("");
+    if (!name.trim() || !email.trim() || !message.trim()) {
+      toast.error("Please fill in your name, email, and message.");
+      return;
+    }
+    setSending(true);
+    try {
+      await api.post("/public/contact", {
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim() || undefined,
+        message: message.trim(),
+      });
+      toast.success(`Thanks, ${name.trim()}! Your inquiry has been sent, Our team will contact you shortly.`);
+      setName("");
+      setEmail("");
+      setPhone("");
+      setMessage("");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not send inquiry");
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -173,11 +192,11 @@ export function ContactSection() {
           <div className="space-y-2 pt-2 text-sm">
             <div>
               <span className="font-semibold text-foreground block">Sales &amp; Support</span>
-              <span className="text-muted-foreground">support@vetronpos.com</span>
+              <span className="text-muted-foreground">inquiry@vetron.in</span>
             </div>
             <div>
               <span className="font-semibold text-foreground block">Deployment</span>
-              <span className="text-muted-foreground">Windows Desktop, LAN Server &amp; Cloud VPS</span>
+              <span className="text-muted-foreground"> LAN Server &amp; Cloud VPS</span>
             </div>
           </div>
         </div>
@@ -191,7 +210,7 @@ export function ContactSection() {
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Rajesh Patel"
+                placeholder="e.g. Kiran Tailor"
               />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">

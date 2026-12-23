@@ -17,7 +17,7 @@ const links = [
 
 export function MarketingNav({ isSetup = false }: { isSetup?: boolean }) {
   const [open, setOpen] = useState(false);
-  const { data: branding } = usePublicBranding();
+  const { data: branding, isLoading } = usePublicBranding();
 
   return (
     <header className="sticky top-0 z-50 border-b border-border/60 bg-background/80 backdrop-blur-md">
@@ -30,6 +30,8 @@ export function MarketingNav({ isSetup = false }: { isSetup?: boolean }) {
               alt={branding.name ?? "Vetron POS"}
               className="h-8 w-8 rounded-lg object-contain"
             />
+          ) : isLoading ? (
+            <span className="h-8 w-8 rounded-lg bg-muted/40" aria-hidden />
           ) : (
             <Logo size={30} />
           )}

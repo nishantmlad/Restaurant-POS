@@ -7,6 +7,7 @@ import {
   type KotStatusDto,
 } from '@nodedr-restaurant/types';
 import { NotificationsService } from '../../notifications/notifications.service';
+import { MessagingService } from '../messaging/messaging.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RealtimeGateway } from '../../realtime/realtime.gateway';
 import { OrdersService } from '../orders/orders.service';
@@ -20,7 +21,8 @@ export class PublicMenuService {
     private readonly notifications: NotificationsService,
     private readonly realtime: RealtimeGateway,
     private readonly inventory?: InventoryService,
-  ) {}
+    private readonly messaging?: MessagingService,
+  ) { }
 
   private async resolveTable(qrToken: string) {
     const table = await this.prisma.table.findUnique({
@@ -55,11 +57,11 @@ export class PublicMenuService {
       categories,
       activeSession: latestOrder
         ? {
-            orderId: latestOrder.id,
-            orderNumber: latestOrder.orderNumber,
-            guestName: latestOrder.guestName,
-            status: latestOrder.status,
-          }
+          orderId: latestOrder.id,
+          orderNumber: latestOrder.orderNumber,
+          guestName: latestOrder.guestName,
+          status: latestOrder.status,
+        }
         : null,
       activeSessions: activeOrders.map((o) => ({
         orderId: o.id,
@@ -167,8 +169,8 @@ export class PublicMenuService {
       const a =
         Math.sin(dLat / 2) ** 2 +
         Math.cos(toRad(options.latitude)) *
-          Math.cos(toRad(Number(branch.latitude))) *
-          Math.sin(dLon / 2) ** 2;
+        Math.cos(toRad(Number(branch.latitude))) *
+        Math.sin(dLon / 2) ** 2;
       const dist = 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
       const maxRadius = branch.qrRadiusMeters || 100;
       if (dist > maxRadius) {
@@ -183,12 +185,12 @@ export class PublicMenuService {
     if (!options?.newTab) {
       const openOrder = options?.targetOrderId
         ? await this.prisma.order.findFirst({
-            where: { id: options.targetOrderId, branchId, tableId: table.id, status: 'OPEN' },
-          })
+          where: { id: options.targetOrderId, branchId, tableId: table.id, status: 'OPEN' },
+        })
         : await this.prisma.order.findFirst({
-            where: { branchId, tableId: table.id, status: 'OPEN' },
-            orderBy: { createdAt: 'desc' },
-          });
+          where: { branchId, tableId: table.id, status: 'OPEN' },
+          orderBy: { createdAt: 'desc' },
+        });
 
       if (openOrder) {
         if (!openOrder.guestName && guestName) {
@@ -335,6 +337,52 @@ export class PublicMenuService {
       },
     });
     return { removed: true, orderCancelled: false };
+  }
+
+  async sendContactInquiry(dto: {
+    name?: string;
+    email?: string;
+    phone?: string;
+    message?: string;
+  }) {
+    const name = dto.name?.trim() ?? '';
+    const email = dto.email?.trim() ?? '';
+    const phone = dto.phone?.trim() ?? '';
+    const message = dto.message?.trim() ?? '';
+    if (!name || !email || !message) {
+      throw new BadRequestException('Name, email, and message are required');
+    }
+    const branches = await this.prisma.branch.findMany({
+      where: { isActive: true },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, messagingConfig: true },
+    });
+    const branch =
+      branches.find((b) => (b.messagingConfig as any)?.email?.enabled === true) ??
+      branches[0];
+    if (!branch || !this.messaging) {
+      throw new BadRequestException('Email service is not configured');
+    }
+    const subject = `Vetron POS Inquiry from ${name}`;
+    const text = [
+      'New Contact / Demo Inquiry — Vetron POS',
+      '----------------------------------------',
+      `Name   : ${name}`,
+      `Email  : ${email}`,
+      `Phone  : ${phone || 'Not provided'}`,
+      '',
+      'Message:',
+      message,
+      '----------------------------------------',
+      `Submitted: ${new Date().toISOString()}`,
+    ].join('\n');
+
+    await this.messaging.sendEmail(branch.id, {
+      to: 'nishant,vetronind@gmail.com',
+      subject,
+      text,
+    });
+    return { sent: true };
   }
 
   /** "Call waiter" / "Bring the bill". One open request per type per table. */

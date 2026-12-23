@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import { Logo } from "@/components/layout/logo";
+import { usePublicBranding } from "@/hooks/use-settings";
 import { downloadHref } from "@/lib/downloads";
 
 const columns = [
@@ -14,8 +17,6 @@ const columns = [
   {
     title: "Resources",
     links: [
-      { href: downloadHref("github"), label: "GitHub" },
-      { href: "/docs/api", label: "API & MCP" },
       { href: "/docs/accessibility", label: "Accessibility statement" },
       { href: "/docs/compliance-india", label: "India compliance notes" },
     ],
@@ -23,20 +24,31 @@ const columns = [
   {
     title: "Account",
     links: [
-      { href: "/login", label: "Sign in" },
-      { href: "/signup", label: "Create account" },
+      { href: "/login", label: "Sign in" }
     ],
   },
 ];
 
 export function MarketingFooter() {
+  const { data: branding, isLoading } = usePublicBranding();
   return (
     <footer className="border-t border-border/60 px-4 py-14 sm:px-6">
       <div className="mx-auto max-w-6xl">
         <div className="grid gap-10 sm:grid-cols-[1.5fr_repeat(3,1fr)]">
           <div>
             <Link href="/" className="flex items-center gap-2.5">
-              <Logo size={28} />
+              {branding?.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element -- uploaded branding asset
+                <img
+                  src={branding.logoUrl}
+                  alt={branding.name ?? "Vetron POS"}
+                  className="h-7 w-7 rounded-md object-contain"
+                />
+              ) : isLoading ? (
+                <span className="h-7 w-7 rounded-md bg-muted/40" aria-hidden />
+              ) : (
+                <Logo size={28} />
+              )}
               <span className="text-sm font-semibold text-foreground">Vetron POS</span>
             </Link>
             <p className="mt-3 max-w-xs text-sm text-muted-foreground">

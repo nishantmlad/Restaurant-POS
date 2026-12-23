@@ -2,10 +2,14 @@ import {
   ChefHat,
   GitBranch,
   Gift,
+  Mic,
+  MonitorSmartphone,
   Package,
   Plug,
   QrCode,
+  Receipt,
   ShieldCheck,
+  Truck,
   UtensilsCrossed,
   WifiOff,
 } from "lucide-react";
@@ -53,6 +57,36 @@ const features = [
     title: "RBAC on every action",
     description:
       "Granular, individually toggleable permissions and strict multi-tenant isolation — never a hardcoded role check.",
+  },
+  {
+    icon: Mic,
+    title: "Speak to Order",
+    description:
+      "Hands-free voice ordering on POS — speak item names and quantities in natural language to add them straight to the cart.",
+  },
+  {
+    icon: Plug,
+    title: "Swiggy & Zomato Sync",
+    description:
+      "Direct API and UrbanPiper middleware integration with live POS order alerts, per-platform menu pricing, and reconciliation.",
+  },
+  {
+    icon: MonitorSmartphone,
+    title: "Self-Order Kiosk & TV Board",
+    description:
+      "Touch-first customer kiosk, second-screen customer display, and live TV Order Status token board for pickup.",
+  },
+  {
+    icon: Truck,
+    title: "Delivery & Driver Settlement",
+    description:
+      "Assign drivers, 1-tap Google Maps navigation, Cash/UPI split collection, and printable End-of-Duty cash settlement reports.",
+  },
+  {
+    icon: Receipt,
+    title: "GST, Z-Reports & Alerts",
+    description:
+      "Unified End-of-Day Z-Reports, scheduled CSV/PDF/Excel email reports, and automated WhatsApp/Email low-stock & expiry alerts.",
   },
 ];
 
