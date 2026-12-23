@@ -5,6 +5,7 @@ export interface SegmentInfo {
   headline: string;
   description: string;
   highlights: { title: string; detail: string }[];
+  workflow?: { step: string; title: string; detail: string }[];
 }
 
 export const SEGMENTS: SegmentInfo[] = [
