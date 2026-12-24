@@ -18,8 +18,8 @@ export const metadata: Metadata = {
   description: "Offline-first restaurant management system",
   manifest: "/manifest.json",
   icons: {
-    icon: [{ url: "/icons/favicon-32.png", sizes: "32x32", type: "image/png" }],
-    apple: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+    icon: [{ url: "/icons/favicon-32.png?v=2", sizes: "32x32", type: "image/png" }],
+    apple: [{ url: "/icons/icon-192.png?v=2", sizes: "192x192", type: "image/png" }],
   },
 };
 

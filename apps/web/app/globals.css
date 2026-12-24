@@ -53,7 +53,7 @@
 :root {
   /* Nodedr OrderRestro — light palette. See DESIGN_SYSTEM.md for rationale
      (wine/burgundy primary is the one deliberate accent choice). */
-  --background: #FBF9F8;
+  --background: #F6F8FB;
   --foreground: #111827;
   --card: #FFFFFF;
   --card-foreground: #111827;
@@ -61,17 +61,17 @@
   --popover-foreground: #111827;
   --primary: #9F1239;
   --primary-foreground: #FFFFFF;
-  --secondary: #F5F1F0;
+  --secondary: #EEF2F6;
   --secondary-foreground: #111827;
-  --muted: #F5F1F0;
+  --muted: #EEF2F6;
   --muted-foreground: #6B7280;
   --accent: #FDF2F4;
   --accent-foreground: #9F1239;
   --destructive: #EF4444;
   --success: #22C55E;
   --warning: #F59E0B;
-  --border: #ECE6E4;
-  --input: #E4DCDA;
+  --border: #E2E8F0;
+  --input: #CBD5E1;
   --ring: #9F1239;
   --chart-1: #9F1239;
   --chart-2: #22C55E;
@@ -79,7 +79,7 @@
   --chart-4: #6366F1;
   --chart-5: #6B7280;
   --radius: 0.25rem;
-  --sidebar: #FFFDFC;
+  --sidebar: #FFFFFF;
   --sidebar-foreground: #111827;
   --sidebar-primary: #9F1239;
   --sidebar-primary-foreground: #FFFFFF;
@@ -131,7 +131,7 @@
    utilities are unaffected. */
 .kiosk-root {
   color-scheme: light;
-  --background: #FBF9F8;
+  --background: #F6F8FB;
   --foreground: #111827;
   --card: #FFFFFF;
   --card-foreground: #111827;
@@ -139,9 +139,9 @@
   --popover-foreground: #111827;
   --primary: #9F1239;
   --primary-foreground: #FFFFFF;
-  --secondary: #F5F1F0;
+  --secondary: #EEF2F6;
   --secondary-foreground: #111827;
-  --muted: #F5F1F0;
+  --muted: #EEF2F6;
   --muted-foreground: #4B5563;
   --accent: #FDF2F4;
   --accent-foreground: #9F1239;

@@ -23,10 +23,10 @@ export function ProductShowcase() {
     <section className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
       <Reveal className="mx-auto max-w-2xl text-center">
         <h2 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-          See it in action
+          Built for every station in your chain
         </h2>
         <p className="mt-4 text-lg text-muted-foreground">
-          One unified workspace for billing, kitchen tickets, table service, and live analytics.
+          One unified workspace for multi-branch billing, kitchen tickets, table service, and live outlet analytics.
         </p>
       </Reveal>
 
@@ -34,7 +34,7 @@ export function ProductShowcase() {
         <div
           role="tablist"
           aria-label="Product views"
-          className="inline-flex gap-1 rounded-xl border border-border/60 bg-muted/40 p-1"
+          className="inline-flex flex-wrap justify-center gap-1 rounded-xl border border-border/60 bg-muted/40 p-1"
         >
           {views.map((v) => (
             <button
@@ -44,13 +44,20 @@ export function ProductShowcase() {
               aria-selected={active === v.id}
               onClick={() => setActive(v.id)}
               className={cn(
-                "rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors",
+                "relative rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors",
                 active === v.id
-                  ? "bg-background text-foreground shadow-sm"
+                  ? "text-foreground"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
-              {v.label}
+              {active === v.id && (
+                <motion.span
+                  layoutId="product-showcase-tab"
+                  transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                  className="absolute inset-0 rounded-lg bg-background shadow-sm"
+                />
+              )}
+              <span className="relative z-10">{v.label}</span>
             </button>
           ))}
         </div>

@@ -7,6 +7,7 @@ import { ArrowRight, ChevronDown } from "lucide-react";
 import { Reveal } from "@/components/marketing/reveal";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { ContactSection } from "./extra-sections";
 
 const faqs = [
   {
@@ -44,7 +45,7 @@ export function FaqLaunchSection() {
 
   return (
     <>
-      <section id="faq" className="px-4 py-20 sm:px-6">
+      <section id="faq" className="border-t border-border/70 bg-card/50 px-4 py-20 sm:px-6">
         <div className="mx-auto max-w-4xl">
           <Reveal className="text-center">
             <p className="text-xs font-semibold uppercase tracking-widest text-primary">
@@ -97,7 +98,7 @@ export function FaqLaunchSection() {
           </div>
         </div>
       </section>
-
+      <ContactSection />
       <section className="border-y border-primary/20 bg-primary/10 px-4 py-20 text-center sm:px-6">
         <div className="mx-auto max-w-3xl">
           <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
@@ -110,9 +111,6 @@ export function FaqLaunchSection() {
             <Button size="lg" className="h-12 px-7 text-base" render={<Link href="/#contact" />}>
               Launch Your Restaurant
               <ArrowRight className="size-4" data-icon="inline-end" />
-            </Button>
-            <Button variant="outline" size="lg" className="h-12 px-7 text-base bg-background" render={<Link href="/login" />}>
-              Sign in to Dashboard
             </Button>
           </div>
           <p className="mt-5 text-xs font-medium uppercase tracking-wider text-muted-foreground">

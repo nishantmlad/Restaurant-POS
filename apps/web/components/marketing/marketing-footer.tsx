@@ -7,16 +7,7 @@ import { usePublicBranding } from "@/hooks/use-settings";
 
 const columns = [
   {
-    title: "Product",
-    links: [
-      { href: "/#product", label: "Product Overview" },
-      { href: "/#features", label: "Features" },
-      { href: "/#offline-billing", label: "Offline Billing" },
-      { href: "/#compare", label: "Why Vetron POS" },
-    ],
-  },
-  {
-    title: "Kitchens",
+    title: "Where We Serve",
     links: [
       { href: "/for/qsr", label: "QSR & Fast Food" },
       { href: "/for/cafe", label: "Café & Bakery" },
@@ -34,11 +25,13 @@ const columns = [
     ],
   },
   {
-    title: "Connect",
+    title: "Legal & Access",
     links: [
-      { href: "/login", label: "Sign in to POS" },
-      { href: "/#contact", label: "Book a Live Demo" },
-      { href: "mailto:inquiry@vetron.in", label: "inquiry@vetron.in" },
+      { href: "/privacy", label: "Privacy Policy" },
+      { href: "/terms", label: "Terms of Service" },
+      { href: "/refund", label: "Refund Policy" },
+      { href: "/security", label: "Security & Trust" },
+      { href: "/contact", label: "Contact Us" },
     ],
   },
 ];
@@ -64,7 +57,7 @@ export function MarketingFooter() {
   return (
     <footer className="relative overflow-hidden border-t border-white/10 bg-gradient-to-b from-[#160e12] via-[#120b0e] to-[#0d080a] px-4 pt-16 pb-10 text-white sm:px-6">
       <div className="mx-auto max-w-6xl">
-        <div className="grid gap-10 lg:grid-cols-[1.6fr_repeat(4,1fr)]">
+        <div className="grid gap-8 lg:grid-cols-[1.8fr_repeat(3,1fr)]">
           <div className="space-y-4">
             <Link href="/" className="inline-flex items-center gap-2.5">
               {branding?.logoUrl ? (
@@ -139,13 +132,14 @@ export function MarketingFooter() {
           <p className="text-xs text-white/55">
             &copy; {new Date().getFullYear()} Vetron POS. All rights reserved.
           </p>
-          <div className="flex items-center gap-4 text-xs text-white/60">
-            <span className="inline-flex items-center gap-1.5 text-emerald-400">
-              <CheckCircle2 className="size-3.5" />
-              LAN &amp; Cloud Ready
-            </span>
-            <span>•</span>
-            <span>Made in India</span>
+          <div className="flex items-center gap-2.5 text-xs text-white/80">
+            {/* eslint-disable-next-line @next/next/no-img-element -- local Make in India badge */}
+            <img
+              src="/images/marketing/make-in-india.jpg"
+              alt="Make in India"
+              className="h-7 w-12 rounded object-cover"
+            />
+            <span className="font-semibold tracking-wide">Make in India</span>
           </div>
         </div>
       </div>

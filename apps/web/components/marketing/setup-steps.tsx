@@ -34,7 +34,7 @@ const steps = [
 
 export function SetupSteps() {
   return (
-    <section className="px-4 py-20 sm:px-6">
+    <section className="border-t border-border/70 bg-card/50 px-4 py-20 sm:px-6">
       <div className="mx-auto max-w-6xl">
         <Reveal className="mx-auto max-w-2xl text-center">
           <p className="text-xs font-semibold uppercase tracking-widest text-primary">

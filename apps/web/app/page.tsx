@@ -31,12 +31,12 @@ export default function MarketingHomePage() {
     // swap for instant/opacity-only changes) instead of threading
     // useReducedMotion() through every component individually.
     <MotionConfig reducedMotion="user">
-      <div className="flex min-h-full flex-col">
+      <div className="flex min-h-full flex-col bg-background bg-[radial-gradient(ellipse_80%_40%_at_50%_0%,rgba(159,18,57,0.05),transparent)]">
         <AuthRedirectGate />
         <MarketingNav isSetup={isSetup} />
         <main id="main-content">
           <Hero isSetup={isSetup} />
-          <div id="product">
+          <div id="product" className="border-t border-border/70 bg-card/50">
             <ProductShowcase />
           </div>
           <OrderFlowSection />
@@ -49,7 +49,7 @@ export default function MarketingHomePage() {
           <BlogSection />
           <AboutSection />
           <FaqLaunchSection />
-          <ContactSection />
+
 
         </main>
         <MarketingFooter />

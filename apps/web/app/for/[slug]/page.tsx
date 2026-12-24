@@ -54,9 +54,6 @@ export default function SegmentDetailPage({
                 Book a Live Demo
                 <ArrowRight className="size-4" data-icon="inline-end" />
               </Button>
-              <Button variant="outline" size="lg" render={<Link href="/login" />}>
-                Sign in to Dashboard
-              </Button>
             </div>
           </div>
 

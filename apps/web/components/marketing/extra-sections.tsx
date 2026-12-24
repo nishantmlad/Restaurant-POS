@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
+import { getDummyEmailError } from "@/lib/email-validation";
 import { api, ApiError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -46,7 +47,7 @@ export function BlogSection() {
   const [selected, setSelected] = useState<(typeof ARTICLES)[number] | null>(null);
 
   return (
-    <section id="blog" className="px-4 py-20 sm:px-6">
+    <section id="blog" className="border-t border-border/70 bg-card/50 px-4 py-20 sm:px-6">
       <div className="mx-auto max-w-6xl">
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-xs font-semibold uppercase tracking-widest text-primary">
@@ -151,6 +152,11 @@ export function ContactSection() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const emailError = getDummyEmailError(email);
+    if (emailError) {
+      toast.error(emailError);
+      return;
+    }
     if (!name.trim() || !email.trim() || !message.trim()) {
       toast.error("Please fill in your name, email, and message.");
       return;
@@ -176,7 +182,7 @@ export function ContactSection() {
   };
 
   return (
-    <section id="contact" className="px-4 py-20 sm:px-6">
+    <section id="contact" className="border-t border-border/70 bg-muted/25 px-4 py-20 sm:px-6">
       <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-2">
         <div className="space-y-4">
           <p className="text-xs font-semibold uppercase tracking-widest text-primary">
@@ -191,12 +197,12 @@ export function ContactSection() {
           </p>
           <div className="space-y-2 pt-2 text-sm">
             <div>
-              <span className="font-semibold text-foreground block">Sales &amp; Support</span>
-              <span className="text-muted-foreground">inquiry@vetron.in</span>
+              <span className="font-semibold text-foreground block">Contact </span>
+              <span className="text-muted-foreground">+91 84900 35101</span>
             </div>
             <div>
-              <span className="font-semibold text-foreground block">Deployment</span>
-              <span className="text-muted-foreground"> LAN Server &amp; Cloud VPS</span>
+              <span className="font-semibold text-foreground block">Sales &amp; Support</span>
+              <span className="text-muted-foreground">inquiry@vetron.in</span>
             </div>
           </div>
         </div>

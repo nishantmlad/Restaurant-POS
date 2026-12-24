@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { usePublicBranding } from "@/hooks/use-settings";
 
 const links = [
+  { href: "/", label: "Home" },
   { href: "/#product", label: "Product" },
   { href: "/#features", label: "Features" },
   { href: "/#where-we-serve", label: "Kitchens" },
@@ -41,11 +42,10 @@ export function MarketingNav({ isSetup = false }: { isSetup?: boolean }) {
 
   return (
     <header
-      className={`sticky top-0 z-50 transition-all duration-300 ${
-        scrolled
-          ? "border-b border-white/10 bg-[#160e12]/95 text-white shadow-md backdrop-blur-xl"
-          : "border-b border-white/10 bg-[#160e12]/90 text-white backdrop-blur-md"
-      }`}
+      className={`sticky top-0 z-50 transition-all duration-300 ${scrolled
+        ? "border-b border-white/10 bg-[#160e12]/95 text-white shadow-md backdrop-blur-xl"
+        : "border-b border-white/10 bg-[#160e12]/90 text-white backdrop-blur-md"
+        }`}
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <Link href="/" className="group flex items-center gap-2.5">
@@ -86,14 +86,14 @@ export function MarketingNav({ isSetup = false }: { isSetup?: boolean }) {
         </nav>
 
         <div className="hidden items-center gap-2.5 md:flex">
-          <Button
+          {/* <Button
             variant="ghost"
             size="default"
             className="font-medium text-white/80 hover:bg-white/10 hover:text-white"
             render={<Link href="/login" />}
           >
             Sign in
-          </Button>
+          </Button> */}
           <Button
             variant="default"
             size="default"
