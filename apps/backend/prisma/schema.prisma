@@ -57,8 +57,13 @@ model Restaurant {
   // OrdersService, now per-restaurant and settings-editable. Point value
   // is the currency amount 1 redeemed point is worth; earn rate is how
   // many currency units of net spend earn 1 point (floor division).
-  loyaltyPointValue      Decimal @default(1) @db.Decimal(6, 2)
-  loyaltyEarnPerCurrency Int     @default(100)
+  loyaltyPointValue      Decimal   @default(1) @db.Decimal(6, 2)
+  loyaltyEarnPerCurrency Int       @default(100)
+
+  // 7-day trial & temporary tenant login URL support
+  trialSlug              String?   @unique
+  trialEndsAt            DateTime?
+  planStatus             String    @default("TRIAL")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
