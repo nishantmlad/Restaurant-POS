@@ -1,8 +1,11 @@
 "use client";
 
 import type { SessionUser } from "@nodedr-restaurant/types";
-import { Menu } from "lucide-react";
+import { Lock, Menu } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { EntityDialogHost } from "@/components/layout/entity-dialog-host";
 import { NotificationBell } from "@/components/notifications/notification-bell";
@@ -112,7 +115,60 @@ export function AppShell({
             <UserMenu user={user} />
           </div>
         </header>
-        <main className="flex-1 overflow-y-auto p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 print:p-0 print:pb-0 print:overflow-visible">{children}</main>
+        <main className="flex-1 overflow-y-auto p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 print:p-0 print:pb-0 print:overflow-visible">
+          {(() => {
+            const pathname = usePathname();
+            const isTrial =
+              (user as (SessionUser & { planStatus?: string }) | undefined)?.planStatus !== "ACTIVE";
+            const proPrefixes = [
+              "/reservations",
+              "/customers",
+              "/inventory",
+              "/delivery",
+              "/team",
+              "/accounting",
+              "/reports",
+              "/marketing",
+              "/operations",
+              "/attendance",
+              "/settings/audit-log",
+              "/settings/backup",
+              "/settings/sync",
+              "/settings/api-keys",
+              "/settings/webhooks",
+              "/settings/aggregators",
+            ];
+            const isBlocked =
+              isTrial && proPrefixes.some((p) => pathname?.startsWith(p));
+
+            if (isBlocked) {
+              return (
+                <div className="mx-auto flex max-w-md flex-col items-center justify-center rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
+                  <div className="mb-3 flex size-12 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600">
+                    <Lock className="size-6" />
+                  </div>
+                  <h1 className="text-lg font-bold text-foreground">
+                    Pro Feature Locked
+                  </h1>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    This module is not available on the 7-Day Free Trial. Upgrade to the
+                    Full Plan or deploy on your own server to unlock it.
+                  </p>
+                  <div className="mt-6 flex gap-3">
+                    <Button variant="outline" render={<Link href="/dashboard" />}>
+                      Back to Dashboard
+                    </Button>
+                    <Button render={<Link href="/settings" />}>
+                      Upgrade Plan
+                    </Button>
+                  </div>
+                </div>
+              );
+            }
+
+            return children;
+          })()}
+        </main>
         <div className="print:hidden">
           <EntityDialogHost />
         </div>

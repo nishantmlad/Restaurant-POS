@@ -24,21 +24,23 @@ export interface NavItem {
   href: string;
   icon: LucideIcon;
   permission?: string;
+  /** Core POS features available during the 7-day free trial. */
+  trialAllowed?: boolean;
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { labelKey: "nav.dashboard", href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.sales.view" },
-  { labelKey: "nav.pos", href: "/pos", icon: ShoppingCart, permission: "orders.create" },
-  { labelKey: "nav.orders", href: "/orders", icon: ClipboardList, permission: "orders.create" },
-  { labelKey: "nav.tables", href: "/tables", icon: LayoutGrid, permission: "tables.view" },
+  { labelKey: "nav.dashboard", href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.sales.view", trialAllowed: true },
+  { labelKey: "nav.pos", href: "/pos", icon: ShoppingCart, permission: "orders.create", trialAllowed: true },
+  { labelKey: "nav.orders", href: "/orders", icon: ClipboardList, permission: "orders.create", trialAllowed: true },
+  { labelKey: "nav.tables", href: "/tables", icon: LayoutGrid, permission: "tables.view", trialAllowed: true },
   {
     labelKey: "nav.reservations",
     href: "/reservations",
     icon: CalendarClock,
     permission: "reservations.manage",
   },
-  { labelKey: "nav.menu", href: "/menu", icon: UtensilsCrossed, permission: "menu.view" },
-  { labelKey: "nav.kds", href: "/kds", icon: ChefHat, permission: "kds.manage" },
+  { labelKey: "nav.menu", href: "/menu", icon: UtensilsCrossed, permission: "menu.view", trialAllowed: true },
+  { labelKey: "nav.kds", href: "/kds", icon: ChefHat, permission: "kds.manage", trialAllowed: true },
   { labelKey: "nav.customers", href: "/customers", icon: UsersRound, permission: "customers.manage" },
   { labelKey: "nav.inventory", href: "/inventory", icon: Package, permission: "inventory.manage" },
   { labelKey: "nav.delivery", href: "/delivery", icon: Truck, permission: "delivery.manage" },
@@ -48,5 +50,5 @@ export const NAV_ITEMS: NavItem[] = [
   { labelKey: "nav.marketing", href: "/marketing", icon: Megaphone, permission: "marketing.manage" },
   { labelKey: "nav.operations", href: "/operations", icon: Wrench, permission: "operations.manage" },
   { labelKey: "nav.attendance", href: "/attendance", icon: Clock },
-  { labelKey: "nav.settings", href: "/settings", icon: Settings, permission: "settings.manage" },
+  { labelKey: "nav.settings", href: "/settings", icon: Settings, permission: "settings.manage", trialAllowed: true },
 ];

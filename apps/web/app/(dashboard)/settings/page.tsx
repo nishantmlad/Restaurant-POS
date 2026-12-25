@@ -1,6 +1,6 @@
 "use client";
 
-import { ImagePlus, Plus, X } from "lucide-react";
+import { CheckCircle2, ImagePlus, Mail, Plus, Server, Cloud, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -18,6 +18,13 @@ import { SettingsTabs } from "@/components/settings/settings-tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select2, type Select2Option } from "@/components/ui/select2";
@@ -77,6 +84,7 @@ export default function SettingsPage() {
   const { data: me } = useCurrentUser();
   const user = me?.user;
   const [addDialogOpen, setAddDialogOpen] = useState(false);
+  const [upgradeDialogOpen, setUpgradeDialogOpen] = useState(false);
 
   const canManageBranches =
     user?.roleName === "OWNER" ||
@@ -121,6 +129,199 @@ export default function SettingsPage() {
         </div>
       ) : (
         <>
+          {/* Trial Version Details */}
+          {(() => {
+            const restaurantMeta = data.restaurant as RestaurantSettings & {
+              createdAt?: string;
+              trialEndsAt?: string | null;
+              planStatus?: string;
+            };
+            const startDate = restaurantMeta.createdAt
+              ? new Date(restaurantMeta.createdAt)
+              : new Date();
+            const endDate = restaurantMeta.trialEndsAt
+              ? new Date(restaurantMeta.trialEndsAt)
+              : new Date(startDate.getTime() + 7 * 24 * 60 * 60 * 1000);
+            const daysLeft = Math.max(
+              0,
+              Math.ceil((endDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)),
+            );
+            const fmt = (d: Date) =>
+              d.toLocaleDateString("en-IN", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              });
+
+            const progressPct = Math.min(100, Math.max(8, Math.round((daysLeft / 7) * 100)));
+
+            return (
+              <>
+              <Card className="overflow-hidden border border-primary/25 border-l-4 border-l-primary bg-card p-5 shadow-sm">
+                <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="inline-flex size-2 rounded-full bg-primary" />
+                      <h2 className="text-base font-bold tracking-tight text-foreground">
+                        7-Day Free Trial
+                      </h2>
+                      <Badge
+                        variant={daysLeft > 0 ? "default" : "destructive"}
+                        className="font-semibold"
+                      >
+                        {restaurantMeta.planStatus === "ACTIVE"
+                          ? "Active Plan"
+                          : daysLeft > 0
+                            ? `${daysLeft} day${daysLeft === 1 ? "" : "s"} remaining`
+                            : "Trial Expired"}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Your outlet is running on the full-featured trial. Contact us anytime to
+                      activate your permanent license or deploy on your own server.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="rounded-xl border border-border/70 bg-muted/40 px-4 py-2.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        Starting Period
+                      </p>
+                      <p className="mt-0.5 text-sm font-bold tabular-nums text-foreground">
+                        {fmt(startDate)}
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-border/70 bg-muted/40 px-4 py-2.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        Ending Period
+                      </p>
+                      <p className="mt-0.5 text-sm font-bold tabular-nums text-primary">
+                        {fmt(endDate)}
+                      </p>
+                    </div>
+
+                    <Button
+                      size="default"
+                      className="h-10 px-5 font-semibold"
+                      onClick={() => setUpgradeDialogOpen(true)}
+                    >
+                      Upgrade Plan
+                    </Button>
+                  </div>
+                </div>
+
+                {restaurantMeta.planStatus !== "ACTIVE" && (
+                  <div className="mt-4 flex items-center gap-3 border-t border-border/60 pt-3">
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-primary transition-all duration-500"
+                        style={{ width: `${progressPct}%` }}
+                      />
+                    </div>
+                    <span className="text-[11px] font-semibold tabular-nums text-muted-foreground">
+                      {daysLeft} / 7 days left
+                    </span>
+                  </div>
+                )}
+              </Card>
+
+              <Dialog open={upgradeDialogOpen} onOpenChange={setUpgradeDialogOpen}>
+                <DialogContent className="sm:max-w-xl">
+                  <DialogHeader>
+                    <DialogTitle>Upgrade Your Vetron POS Plan</DialogTitle>
+                    <DialogDescription>
+                      Outlet: <strong>{data.restaurant.name}</strong> · Trial ends{" "}
+                      <strong>{fmt(endDate)}</strong>. Choose how you would like to continue:
+                    </DialogDescription>
+                  </DialogHeader>
+
+                  <div className="grid gap-4 py-2 sm:grid-cols-2">
+                    <div className="flex flex-col justify-between rounded-xl border border-border bg-muted/30 p-4">
+                      <div>
+                        <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                          <Cloud className="size-4 text-primary" />
+                          Cloud Managed
+                        </div>
+                        <p className="mt-1.5 text-xs text-muted-foreground">
+                          Hosted &amp; managed for you with automatic updates and multi-branch sync.
+                        </p>
+                        <ul className="mt-3 space-y-1.5 text-xs text-muted-foreground">
+                          <li className="flex items-center gap-1.5">
+                            <CheckCircle2 className="size-3.5 text-success" /> 0% order commission
+                          </li>
+                          <li className="flex items-center gap-1.5">
+                            <CheckCircle2 className="size-3.5 text-success" /> Instant activation
+                          </li>
+                        </ul>
+                      </div>
+                      <Button
+                        size="sm"
+                        className="mt-4 w-full"
+                        render={
+                          <a
+                            href={`mailto:inquiry@vetron.in?subject=${encodeURIComponent(
+                              `Upgrade Request (Cloud Managed) - ${data.restaurant.name}`,
+                            )}`}
+                          />
+                        }
+                      >
+                        <Mail className="size-3.5" />
+                        Request Cloud Plan
+                      </Button>
+                    </div>
+
+                    <div className="flex flex-col justify-between rounded-xl border border-primary/30 bg-primary/5 p-4">
+                      <div>
+                        <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                          <Server className="size-4 text-primary" />
+                          Self-Hosted Server
+                        </div>
+                        <p className="mt-1.5 text-xs text-muted-foreground">
+                          Full system deployed on your own server with 100% data ownership.
+                        </p>
+                        <ul className="mt-3 space-y-1.5 text-xs text-muted-foreground">
+                          <li className="flex items-center gap-1.5">
+                            <CheckCircle2 className="size-3.5 text-success" /> Custom client setup
+                          </li>
+                          <li className="flex items-center gap-1.5">
+                            <CheckCircle2 className="size-3.5 text-success" /> Offline LAN + VPS
+                          </li>
+                        </ul>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="mt-4 w-full bg-card"
+                        render={
+                          <a
+                            href={`mailto:inquiry@vetron.in?subject=${encodeURIComponent(
+                              `Upgrade Request (Self-Hosted) - ${data.restaurant.name}`,
+                            )}`}
+                          />
+                        }
+                      >
+                        <Mail className="size-3.5" />
+                        Request Server Setup
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between border-t border-border/60 pt-3 text-xs text-muted-foreground">
+                    <span>Direct support: inquiry@vetron.in</span>
+                    <Link
+                      href="/contact"
+                      className="font-semibold text-primary hover:underline"
+                    >
+                      Open Contact Page →
+                    </Link>
+                  </div>
+                </DialogContent>
+              </Dialog>
+              </>
+            );
+          })()}
+
           {/* Section 1: Common (Restaurant-wide) */}
           <section className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">

@@ -21,6 +21,13 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
@@ -87,6 +94,7 @@ export default function LoginPage() {
   const login = useLogin();
   const { data: branding, isLoading: brandingLoading } = usePublicBranding();
   const [needsCode, setNeedsCode] = useState(false);
+  const [trialExpired, setTrialExpired] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeStep, setActiveStep] = useState<StepId>("qr");
   const prefersReducedMotion = useReducedMotion();
@@ -104,6 +112,10 @@ export default function LoginPage() {
       onError: (err) => {
         if (err instanceof ApiError && err.message === "TWO_FACTOR_REQUIRED") {
           setNeedsCode(true);
+          return;
+        }
+        if (err instanceof ApiError && err.message === "TRIAL_EXPIRED") {
+          setTrialExpired(true);
           return;
         }
         if (err instanceof ApiError && err.status >= 500) {
@@ -443,6 +455,37 @@ export default function LoginPage() {
           </Link>
         </div>
       </section>
+
+      <Dialog open={trialExpired} onOpenChange={setTrialExpired}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertCircle className="size-5" />
+              7-Day Trial Expired
+            </DialogTitle>
+            <DialogDescription className="pt-1 text-sm leading-relaxed">
+              Your 7-day free trial has ended, so login is currently paused. All of your
+              restaurant data is safely preserved. Please contact the administrator to
+              activate your plan.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-2 flex flex-col gap-2.5 sm:flex-row sm:justify-end">
+            <Button variant="outline" onClick={() => setTrialExpired(false)}>
+              Close
+            </Button>
+            <Button
+              render={
+                <a
+                  href="mailto:inquiry@vetron.in?subject=Trial%20Expired%20-%20Activate%20Plan"
+                />
+              }
+            >
+              <Mail className="size-4" />
+              Contact to Admin
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }
