@@ -13,16 +13,22 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useCurrentUser } from "@/hooks/use-auth";
 import { useCreateCustomer, type Customer } from "@/hooks/use-customers";
 import { ApiError } from "@/lib/api";
+import { isTrialLimitReached } from "@/lib/trial-limit";
 
 export function AddCustomerDialog({
   branchId,
   onCreated,
+  existingCount = 0,
 }: {
   branchId: string | null;
   onCreated?: (customer: Customer) => void;
+  existingCount?: number;
 }) {
+  const { data: authData } = useCurrentUser();
+  const planStatus = (authData?.user as { planStatus?: string } | undefined)?.planStatus;
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -49,7 +55,15 @@ export function AddCustomerDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next && isTrialLimitReached(existingCount, "Customers", planStatus)) {
+          return;
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger render={<Button size="sm">New customer</Button>} />
       <DialogContent className="sm:max-w-sm">
         <form onSubmit={onSubmit} className="flex flex-col gap-4">

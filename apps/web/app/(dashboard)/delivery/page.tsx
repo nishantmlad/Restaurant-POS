@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DeliveryTracker, deliveryStageLabel } from "@/components/orders/delivery-tracker";
 import { useCurrentUser } from "@/hooks/use-auth";
+import { isTrialLimitReached } from "@/lib/trial-limit";
 import { useBranch } from "@/hooks/use-branch";
 import {
   buildGoogleMapsUrl,
@@ -267,8 +268,11 @@ function ZonesTab({ branchId }: { branchId: string | null }) {
     return errs;
   };
 
+  const { data: authData } = useCurrentUser();
+  const planStatus = (authData?.user as { planStatus?: string } | undefined)?.planStatus;
   const submit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (isTrialLimitReached(zones?.length ?? 0, "Delivery", planStatus)) return;
     const errs = validate();
     if (Object.keys(errs).length > 0) {
       setErrors(errs);

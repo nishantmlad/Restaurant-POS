@@ -43,26 +43,6 @@ export function SidebarNav({
           const isActive = pathname?.startsWith(item.href);
           const Icon = item.icon;
           const count = badges.counts?.[item.href];
-          const isLocked = isTrial && !item.trialAllowed;
-
-          if (isLocked) {
-            return (
-              <button
-                key={item.href}
-                type="button"
-                onClick={() => setLockedFeature(t(item.labelKey))}
-                className="flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-muted-foreground/70 opacity-70 transition-opacity hover:opacity-100"
-              >
-                <span className="flex items-center gap-2.5">
-                  <Icon className="size-4 shrink-0" />
-                  <span>{t(item.labelKey)}</span>
-                </span>
-                <span className="rounded border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">
-                  Pro
-                </span>
-              </button>
-            );
-          }
 
           return (
             <Link

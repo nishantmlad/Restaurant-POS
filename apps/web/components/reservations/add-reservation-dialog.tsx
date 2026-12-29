@@ -1,11 +1,15 @@
 "use client";
 
+import { AlertCircle } from "lucide-react";
+import Link from "next/link";
+
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -21,7 +25,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { useCurrentUser } from "@/hooks/use-auth";
 import { useCreateReservation } from "@/hooks/use-reservations";
+import { isTrialLimitReached } from "@/lib/trial-limit";
 import type { RestaurantTable } from "@/hooks/use-tables";
 import { ApiError } from "@/lib/api";
 
@@ -34,11 +40,16 @@ function defaultDateTimeLocal() {
 export function AddReservationDialog({
   branchId,
   tables,
+  existingCount = 0,
 }: {
   branchId: string | null;
   tables: RestaurantTable[];
+  existingCount?: number;
 }) {
+  const { data: authData } = useCurrentUser();
+  const planStatus = (authData?.user as { planStatus?: string } | undefined)?.planStatus;
   const [open, setOpen] = useState(false);
+  const [limitAlertOpen, setLimitAlertOpen] = useState(false);
   const [customerName, setCustomerName] = useState("");
   const [phone, setPhone] = useState("");
   const [guestCount, setGuestCount] = useState("2");
@@ -82,7 +93,15 @@ export function AddReservationDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next && isTrialLimitReached(existingCount, "Reservations", planStatus)) {
+          return;
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger render={<Button size="sm">New reservation</Button>} />
       <DialogContent className="sm:max-w-md">
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
@@ -134,7 +153,14 @@ export function AddReservationDialog({
             <Label>Table (optional)</Label>
             <Select value={tableId} onValueChange={(v) => setTableId(v ?? "")}>
               <SelectTrigger>
-                <SelectValue placeholder="No table assigned yet" />
+                <SelectValue placeholder="No table assigned yet">
+                  {(value: string) => {
+                    const selected = tables.find((t) => t.id === value);
+                    return selected
+                      ? (selected.name ?? `Table ${selected.number}`)
+                      : "No table assigned yet";
+                  }}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {tables.map((t) => (

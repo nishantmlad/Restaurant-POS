@@ -2,16 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
-import { Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { openProFeatureModal } from "@/lib/trial-limit";
 import { hasPermission, useCurrentUser } from "@/hooks/use-auth";
 import { useNavBadges } from "@/hooks/use-nav-badges";
 import { useBranch } from "@/hooks/use-branch";
@@ -55,8 +46,8 @@ export function SettingsTabs() {
   const badges = useNavBadges();
   const { branchId } = useBranch();
   const branchCountry = useSettings(branchId).data?.branch.country;
-  const [lockedTab, setLockedTab] = useState<string | null>(null);
-  const isTrial = (user as { planStatus?: string } | undefined)?.planStatus !== "ACTIVE";
+  const planStatus = (user as { planStatus?: string } | undefined)?.planStatus;
+  const isTrial = planStatus !== "ACTIVE";
 
   const visibleTabs = TABS.filter(
     (tab) =>
@@ -77,7 +68,7 @@ export function SettingsTabs() {
             <button
               key={tab.href}
               type="button"
-              onClick={() => setLockedTab(tab.label)}
+              onClick={() => openProFeatureModal(tab.label)}
               className="flex cursor-pointer items-center gap-1.5 border-b-2 border-transparent px-3 pb-3 text-sm font-medium text-muted-foreground/70 transition-colors hover:text-foreground"
             >
               <span>{tab.label}</span>
@@ -105,37 +96,6 @@ export function SettingsTabs() {
         );
       })}
     </nav>
-
-    <Dialog
-      open={Boolean(lockedTab)}
-      onOpenChange={(open) => {
-        if (!open) setLockedTab(null);
-      }}
-    >
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <div className="mb-2 flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <Sparkles className="size-5" />
-          </div>
-          <DialogTitle className="text-lg">
-            Unlock {lockedTab} in Full Plan
-          </DialogTitle>
-          <DialogDescription className="pt-1 text-sm leading-relaxed">
-            You are currently using the <strong>7-Day Free Trial</strong>. Upgrade to
-            the Full Plan or deploy Vetron POS on your own server to unlock{" "}
-            <strong>{lockedTab}</strong>.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="mt-2 flex flex-col gap-2.5 sm:flex-row sm:justify-end">
-          <Button variant="outline" onClick={() => setLockedTab(null)}>
-            Maybe Later
-          </Button>
-          <Button render={<Link href="/contact" onClick={() => setLockedTab(null)} />}>
-            Contact to Upgrade
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
     </>
   );
 }

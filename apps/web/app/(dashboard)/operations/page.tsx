@@ -1,5 +1,8 @@
 "use client";
 
+import { useCurrentUser } from "@/hooks/use-auth";
+import { isTrialLimitReached } from "@/lib/trial-limit";
+
 import { Pencil } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -39,8 +42,11 @@ function EquipmentTab({ branchId }: { branchId: string | null }) {
     return errs;
   };
 
+  const { data: authData } = useCurrentUser();
+  const planStatus = (authData?.user as { planStatus?: string } | undefined)?.planStatus;
   const submit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (isTrialLimitReached(data?.length ?? 0, "Operations", planStatus)) return;
     const errs = validate();
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
@@ -217,6 +223,8 @@ function EquipmentTab({ branchId }: { branchId: string | null }) {
 }
 
 function DocumentsTab({ branchId }: { branchId: string | null }) {
+  const { data: authData } = useCurrentUser();
+  const planStatus = (authData?.user as { planStatus?: string } | undefined)?.planStatus;
   const { data, isLoading } = useDocuments(branchId);
   const { createDocument, updateDocument, deleteDocument } = useOpsActions(branchId);
   const confirm = useConfirm();
@@ -283,7 +291,16 @@ function DocumentsTab({ branchId }: { branchId: string | null }) {
   return (
     <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
       <Card className="flex flex-col gap-1 p-2">
-        <Button size="sm" className="m-2" onClick={startNew}>+ New document</Button>
+        <Button
+          size="sm"
+          className="m-2"
+          onClick={() => {
+            if (isTrialLimitReached(data?.length ?? 0, "Operations (Documents)", planStatus)) return;
+            startNew();
+          }}
+        >
+          + New document
+        </Button>
         {isLoading ? (
           <Skeleton className="m-2 h-10" />
         ) : (

@@ -1,5 +1,8 @@
 "use client";
 
+import { useCurrentUser } from "@/hooks/use-auth";
+import { isTrialLimitReached } from "@/lib/trial-limit";
+
 import { Download } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -47,8 +50,11 @@ function Coupons({ branchId }: { branchId: string | null }) {
     return errs;
   };
 
+  const { data: authData } = useCurrentUser();
+  const planStatus = (authData?.user as { planStatus?: string } | undefined)?.planStatus;
   const submit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (isTrialLimitReached(data?.length ?? 0, "Marketing", planStatus)) return;
     const errs = validate();
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
@@ -209,8 +215,11 @@ function HappyHour({ branchId }: { branchId: string | null }) {
     return errs;
   };
 
+  const { data: authData } = useCurrentUser();
+  const planStatus = (authData?.user as { planStatus?: string } | undefined)?.planStatus;
   const submit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (isTrialLimitReached(data?.length ?? 0, "Marketing", planStatus)) return;
     const errs = validate();
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
@@ -359,8 +368,11 @@ function Campaigns({ branchId }: { branchId: string | null }) {
     return errs;
   };
 
+  const { data: authData } = useCurrentUser();
+  const planStatus = (authData?.user as { planStatus?: string } | undefined)?.planStatus;
   const submit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (isTrialLimitReached(data?.length ?? 0, "Marketing", planStatus)) return;
     const errs = validate();
     if (Object.keys(errs).length > 0) {
       setErrors(errs);

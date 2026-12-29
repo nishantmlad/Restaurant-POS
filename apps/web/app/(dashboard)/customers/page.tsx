@@ -48,7 +48,7 @@ export default function CustomersPage() {
           <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Customers</h1>
           <p className="text-sm text-muted-foreground">Profiles, loyalty, and order history</p>
         </div>
-        <AddCustomerDialog branchId={branchId} />
+        <AddCustomerDialog branchId={branchId} existingCount={customers?.length ?? 0} />
       </div>
 
       <Input

@@ -57,7 +57,11 @@ export default function ReservationsPage() {
           </h1>
           <p className="text-sm text-muted-foreground">Upcoming bookings across all floors</p>
         </div>
-        <AddReservationDialog branchId={branchId} tables={tables} />
+        <AddReservationDialog
+          branchId={branchId}
+          tables={tables}
+          existingCount={reservations?.length ?? 0}
+        />
       </div>
 
       <ReservationManageDialog

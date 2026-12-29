@@ -16,9 +16,11 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Select2, type Select2Option } from "@/components/ui/select2";
+import { useCurrentUser } from "@/hooks/use-auth";
 import { useBranch } from "@/hooks/use-branch";
 import { useCreateStaff, useStaffRoles } from "@/hooks/use-staff";
 import { ApiError } from "@/lib/api";
+import { isTrialLimitReached } from "@/lib/trial-limit";
 import { cn } from "@/lib/utils";
 
 function formatRoleName(label: string): string {
@@ -29,7 +31,9 @@ function formatRoleName(label: string): string {
     .join(" ");
 }
 
-export function AddStaffDialog() {
+export function AddStaffDialog({ existingCount = 0 }: { existingCount?: number }) {
+  const { data: authData } = useCurrentUser();
+  const planStatus = (authData?.user as { planStatus?: string } | undefined)?.planStatus;
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -136,6 +140,9 @@ export function AddStaffDialog() {
     <Dialog
       open={open}
       onOpenChange={(next) => {
+        if (next && isTrialLimitReached(existingCount, "Staff", planStatus)) {
+          return;
+        }
         setOpen(next);
         if (!next) reset();
       }}

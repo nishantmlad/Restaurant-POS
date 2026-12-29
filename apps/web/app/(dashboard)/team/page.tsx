@@ -1,5 +1,8 @@
 "use client";
 
+import { useCurrentUser } from "@/hooks/use-auth";
+import { isTrialLimitReached } from "@/lib/trial-limit";
+
 import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -45,7 +48,10 @@ function Schedule({ branchId }: { branchId: string | null }) {
   const { addShift, deleteShift } = useHrActions(branchId);
   const [form, setForm] = useState({ userId: "", date: iso(new Date()), start: "09:00", end: "17:00" });
 
+  const { data: authData } = useCurrentUser();
+  const planStatus = (authData?.user as { planStatus?: string } | undefined)?.planStatus;
   const submit = () => {
+    if (isTrialLimitReached(shifts?.length ?? 0, "Team", planStatus)) return;
     if (!form.userId) return toast.error("Pick a staff member");
     addShift.mutate(
       {

@@ -86,7 +86,7 @@ export default function StaffPage() {
       <Card className="flex flex-col gap-4 p-6">
         <div className="flex items-center justify-between">
           <h2 className="text-[18px] font-medium text-foreground">Staff accounts</h2>
-          <AddStaffDialog />
+          <AddStaffDialog existingCount={staff?.length ?? 0} />
         </div>
 
         {isLoading ? (
