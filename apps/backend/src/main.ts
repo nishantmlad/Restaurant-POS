@@ -150,7 +150,7 @@ async function bootstrap() {
     },
     credentials: true,
   });
-  app.setGlobalPrefix('api');
+  app.setGlobalPrefix('api', { exclude: ['/'] });
   app.useStaticAssets(uploadsDir(), { prefix: '/api/uploads/' });
 
   // Full route/schema map — genuinely useful in dev, but an unauthenticated
