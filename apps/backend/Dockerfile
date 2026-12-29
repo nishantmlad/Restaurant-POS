@@ -98,4 +98,4 @@ COPY --from=builder /repo/packages/types/node_modules ./packages/types/node_modu
 
 WORKDIR /repo/apps/backend
 EXPOSE 4000
-CMD ["sh", "-c", "npx prisma db push --skip-generate && node dist/main.js"]
+CMD ["sh", "-c", "npx prisma db push --skip-generate --accept-data-loss && node dist/main.js"]
