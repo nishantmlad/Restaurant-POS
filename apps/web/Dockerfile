@@ -29,7 +29,7 @@ ARG BACKEND_URL=http://backend:4000
 ENV BACKEND_URL=${BACKEND_URL}
 COPY packages/types packages/types
 COPY apps/web apps/web
-RUN pnpm --filter @nodedr-restaurant/types build
+RUN pnpm --filter @vetron-pos/types build
 RUN pnpm --filter web build
 
 # --- runtime ---
