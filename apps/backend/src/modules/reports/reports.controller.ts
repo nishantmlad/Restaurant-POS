@@ -33,7 +33,7 @@ export class ReportsController {
     private readonly reports: ReportsService,
     private readonly branchAccess: BranchAccessService,
     private readonly prisma: PrismaService,
-  ) {}
+  ) { }
 
   @Auth('reports.access')
   @Get()

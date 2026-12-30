@@ -8,7 +8,7 @@ export class WasteService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly stockService: StockService,
-  ) {}
+  ) { }
 
   listWasteLogs(branchId: string) {
     return this.prisma.wasteLog.findMany({

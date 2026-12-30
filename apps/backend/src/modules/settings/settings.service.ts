@@ -17,7 +17,7 @@ export class SettingsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
-  ) {}
+  ) { }
 
   private withVirtualPrinterFields<T extends { printTemplate?: unknown }>(
     branch: T,

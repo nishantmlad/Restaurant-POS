@@ -12,7 +12,7 @@ import { PublicKioskService } from './public-kiosk.service';
 @ApiTags('public')
 @Controller('v1/public/kiosk')
 export class PublicKioskController {
-  constructor(private readonly kiosk: PublicKioskService) {}
+  constructor(private readonly kiosk: PublicKioskService) { }
 
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @Get(':kioskToken')

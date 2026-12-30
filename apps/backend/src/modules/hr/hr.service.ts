@@ -27,7 +27,7 @@ export class HrService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly time: BranchTimeService,
-  ) {}
+  ) { }
 
   private async assertStaffInBranch(branchId: string, userId: string) {
     const link = await this.prisma.userBranch.findFirst({
@@ -53,11 +53,11 @@ export class HrService {
         ...(userId ? { userId } : {}),
         ...(from || to
           ? {
-              startsAt: {
-                ...(from ? { gte: r.gte } : {}),
-                ...(to ? { lt: r.lt } : {}),
-              },
-            }
+            startsAt: {
+              ...(from ? { gte: r.gte } : {}),
+              ...(to ? { lt: r.lt } : {}),
+            },
+          }
           : {}),
       },
       include: { user: USER },
@@ -138,8 +138,8 @@ export class HrService {
       where: {
         branchId,
         ...(status === 'PENDING' ||
-        status === 'APPROVED' ||
-        status === 'REJECTED'
+          status === 'APPROVED' ||
+          status === 'REJECTED'
           ? { status }
           : {}),
       },
@@ -289,8 +289,8 @@ export class HrService {
         unpaidDays.set(
           l.userId,
           (unpaidDays.get(l.userId) ?? 0) +
-            Math.round((e - s) / 86_400_000) +
-            1,
+          Math.round((e - s) / 86_400_000) +
+          1,
         );
     }
 

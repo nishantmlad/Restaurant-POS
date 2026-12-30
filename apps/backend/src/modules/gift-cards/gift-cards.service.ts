@@ -11,7 +11,7 @@ import { round2 } from '../orders/pricing';
 
 @Injectable()
 export class GiftCardsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   list(branchId: string) {
     return this.prisma.giftCard.findMany({

@@ -189,12 +189,12 @@ export function SplitPaymentEditor({
   const upiUri =
     plan.upiRowAmount > 0 && upiVpa
       ? buildUpiUri({
-          vpa: upiVpa,
-          name: upiName || "Restaurant",
-          amount: plan.upiRowAmount,
-          note: `Order #${orderNumber}`,
-          ref: orderId,
-        })
+        vpa: upiVpa,
+        name: upiName || "Restaurant",
+        amount: plan.upiRowAmount,
+        note: `Order #${orderNumber}`,
+        ref: orderId,
+      })
       : null;
 
   return (

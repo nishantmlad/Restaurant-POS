@@ -16,7 +16,7 @@ import type { ZodSchema } from 'zod';
 // into a schema that expects the whole request-body object and fails with
 // a confusing "expected object, received string".
 export class ZodValidationPipe<T> implements PipeTransform<unknown, unknown> {
-  constructor(private readonly schema: ZodSchema<T>) {}
+  constructor(private readonly schema: ZodSchema<T>) { }
 
   transform(value: unknown, metadata: ArgumentMetadata): unknown {
     if (metadata.type !== 'body') {

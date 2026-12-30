@@ -69,7 +69,7 @@ function isReservationStatus(value: string): value is ReservationStatusDto {
 
 /** Reads and type-checks arguments tools/call sends as plain Record<string, unknown> — see McpToolsBuilder's doc comment for why this isn't zod-typed. */
 class Args {
-  constructor(private readonly raw: Record<string, unknown>) {}
+  constructor(private readonly raw: Record<string, unknown>) { }
 
   string(key: string): string {
     const value = this.raw[key];
@@ -228,7 +228,7 @@ export class McpToolsBuilder {
     private readonly reports: ReportsService,
     private readonly marketing: MarketingService,
     private readonly operations: OperationsService,
-  ) {}
+  ) { }
 
   build(actor: SessionUser): McpServer {
     const server = new McpServer(

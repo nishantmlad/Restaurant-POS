@@ -55,7 +55,7 @@ export class InventoryController {
     private readonly supplierQuotationsService: SupplierQuotationsService,
     private readonly supplierInvoicesService: SupplierInvoicesService,
     private readonly branchAccess: BranchAccessService,
-  ) {}
+  ) { }
 
   // --- Ingredients ------------------------------------------------------------
 
@@ -180,7 +180,7 @@ export class InventoryController {
       id,
       body as never,
     );
-    this.inventoryService.checkAndNotifyLowStock(branchId, [id]).catch(() => {});
+    this.inventoryService.checkAndNotifyLowStock(branchId, [id]).catch(() => { });
     return result;
   }
 
@@ -454,7 +454,7 @@ export class InventoryController {
     if (ingredientId) {
       this.inventoryService
         .checkAndNotifyLowStock(branchId, [ingredientId])
-        .catch(() => {});
+        .catch(() => { });
     }
     return result;
   }

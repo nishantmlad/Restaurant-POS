@@ -23,7 +23,7 @@ import { NotificationsService } from './notifications.service';
 @ApiTags('notifications')
 @Controller('v1/notifications')
 export class NotificationsController {
-  constructor(private readonly notificationsService: NotificationsService) {}
+  constructor(private readonly notificationsService: NotificationsService) { }
 
   @Auth()
   @Get()

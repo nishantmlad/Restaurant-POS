@@ -126,12 +126,12 @@ export function SettleOrderDialog({
   const upiUri =
     method === "UPI" && payeeVpa && total > 0
       ? buildUpiUri({
-          vpa: payeeVpa,
-          name: payeeName,
-          amount: total,
-          note: `Order #${order.orderNumber}`,
-          ref: order.id,
-        })
+        vpa: payeeVpa,
+        name: payeeName,
+        amount: total,
+        note: `Order #${order.orderNumber}`,
+        ref: order.id,
+      })
       : null;
 
   const isDelivery = order.type === "DELIVERY";
@@ -154,9 +154,9 @@ export function SettleOrderDialog({
         dto: {
           ...(isDelivery
             ? {
-                guestName: deliveryName.trim(),
-                deliveryPhone: deliveryPhone.trim(),
-              }
+              guestName: deliveryName.trim(),
+              deliveryPhone: deliveryPhone.trim(),
+            }
             : {}),
           payments:
             total <= 0
@@ -164,12 +164,12 @@ export function SettleOrderDialog({
               : splitPayMode
                 ? splitPlan.payments
                 : [
-                    {
-                      method,
-                      amount: total,
-                      tendered: method === "CASH" ? Math.max(total, tendered) : undefined,
-                    },
-                  ],
+                  {
+                    method,
+                    amount: total,
+                    tendered: method === "CASH" ? Math.max(total, tendered) : undefined,
+                  },
+                ],
           allowPartial: total > 0 && splitPayMode && splitPlan.partial ? true : undefined,
         },
       });

@@ -8,10 +8,10 @@ import { PrismaService } from '../../prisma/prisma.service';
 // hardening report's "unsafe URL handling / open redirects" check, which
 // this is deliberately built to keep passing.
 const DOWNLOAD_CHANNELS: Record<string, string> = {
-  github: 'https://github.com/Raktim94/nodedr-restaurant-pos',
+  github: 'https://github.com/nishantmlad/Restaurant-POS',
   'install-script':
-    'https://raw.githubusercontent.com/Raktim94/nodedr-restaurant-pos/master/install.sh',
-  docker: 'https://github.com/Raktim94/nodedr-restaurant-pos#one-click-install',
+    'https://raw.githubusercontent.com/nishantmlad/Restaurant-POS/main/install.sh',
+  docker: 'https://github.com/nishantmlad/Restaurant-POS#one-click-install',
   casaos: 'https://github.com/IceWhaleTech/CasaOS-AppStore',
 };
 
@@ -19,7 +19,7 @@ export type DownloadChannel = keyof typeof DOWNLOAD_CHANNELS;
 
 @Injectable()
 export class DownloadsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   resolveChannel(channel: string): string {
     const url = DOWNLOAD_CHANNELS[channel];

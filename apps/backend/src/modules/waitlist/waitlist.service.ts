@@ -12,7 +12,7 @@ export class WaitlistService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeGateway,
-  ) {}
+  ) { }
 
   listWaiting(branchId: string) {
     return this.prisma.waitlistEntry.findMany({

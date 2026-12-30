@@ -87,7 +87,7 @@ export function TicketCard({ ticket, branchId }: { ticket: KotTicket; branchId: 
         isOverdue
           ? "border-destructive ring-2 ring-destructive/50 bg-destructive/5"
           : (isDueSoon || ticket.isPriority) &&
-              "border-warning/60 ring-1 ring-warning/40",
+          "border-warning/60 ring-1 ring-warning/40",
         isFresh && !isOverdue && "border-primary ring-2 ring-primary/40 motion-safe:animate-pulse",
       )}
     >

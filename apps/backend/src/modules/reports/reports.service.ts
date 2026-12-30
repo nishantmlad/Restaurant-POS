@@ -89,7 +89,7 @@ export class ReportsService {
     private readonly prisma: PrismaService,
     private readonly time: BranchTimeService,
     private readonly accounting: AccountingService,
-  ) {}
+  ) { }
 
   catalog(permissions: readonly string[]) {
     return REPORT_CATALOG.filter((r) => canViewReport(permissions, r.key));

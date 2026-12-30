@@ -18,7 +18,7 @@ export class MenuService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly inventory?: InventoryService,
-  ) {}
+  ) { }
 
   // --- Categories ---------------------------------------------------------
 

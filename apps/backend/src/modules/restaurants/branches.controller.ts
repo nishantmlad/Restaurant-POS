@@ -29,7 +29,7 @@ const ALL_BRANCH_ROLES = ['OWNER', 'ADMINISTRATOR'];
 @ApiTags('branches')
 @Controller('v1/branches')
 export class BranchesController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   @Auth()
   @Get()

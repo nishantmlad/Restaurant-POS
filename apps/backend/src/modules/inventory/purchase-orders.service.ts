@@ -20,7 +20,7 @@ const NEXT_STATUS: Record<PurchaseOrderStatus, PurchaseOrderStatus[]> = {
 
 @Injectable()
 export class PurchaseOrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   listPurchaseOrders(branchId: string, status?: PurchaseOrderStatus) {
     return this.prisma.purchaseOrder.findMany({

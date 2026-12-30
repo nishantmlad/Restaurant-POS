@@ -11,42 +11,42 @@ const STEPS: {
   description: string;
   Icon: typeof Check;
 }[] = [
-  {
-    key: "ACCEPTED",
-    label: "Order Accepted",
-    compactLabel: "Accepted",
-    description: "Restaurant has confirmed your order",
-    Icon: Check,
-  },
-  {
-    key: "PREPARING",
-    label: "In Preparation",
-    compactLabel: "Preparing",
-    description: "Kitchen is freshly preparing your food",
-    Icon: ChefHat,
-  },
-  {
-    key: "READY",
-    label: "Ready for Pickup",
-    compactLabel: "Ready",
-    description: "Packed and waiting for rider pickup",
-    Icon: PackageCheck,
-  },
-  {
-    key: "PICKED_UP",
-    label: "Picked Up",
-    compactLabel: "Picked up",
-    description: "Driver is on the way to you",
-    Icon: Bike,
-  },
-  {
-    key: "DELIVERED",
-    label: "Delivered",
-    compactLabel: "Delivered",
-    description: "Order delivered — enjoy your meal!",
-    Icon: Home,
-  },
-];
+    {
+      key: "ACCEPTED",
+      label: "Order Accepted",
+      compactLabel: "Accepted",
+      description: "Restaurant has confirmed your order",
+      Icon: Check,
+    },
+    {
+      key: "PREPARING",
+      label: "In Preparation",
+      compactLabel: "Preparing",
+      description: "Kitchen is freshly preparing your food",
+      Icon: ChefHat,
+    },
+    {
+      key: "READY",
+      label: "Ready for Pickup",
+      compactLabel: "Ready",
+      description: "Packed and waiting for rider pickup",
+      Icon: PackageCheck,
+    },
+    {
+      key: "PICKED_UP",
+      label: "Picked Up",
+      compactLabel: "Picked up",
+      description: "Driver is on the way to you",
+      Icon: Bike,
+    },
+    {
+      key: "DELIVERED",
+      label: "Delivered",
+      compactLabel: "Delivered",
+      description: "Order delivered — enjoy your meal!",
+      Icon: Home,
+    },
+  ];
 
 const STAGE_INDEX: Record<string, number> = {
   PLACED: -1,

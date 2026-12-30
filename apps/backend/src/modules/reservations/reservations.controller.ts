@@ -26,7 +26,7 @@ export class ReservationsController {
   constructor(
     private readonly reservationsService: ReservationsService,
     private readonly branchAccess: BranchAccessService,
-  ) {}
+  ) { }
 
   @Auth('reservations.manage')
   @Get()

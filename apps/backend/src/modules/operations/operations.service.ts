@@ -42,7 +42,7 @@ export class OperationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly time: BranchTimeService,
-  ) {}
+  ) { }
 
   // --- Equipment -----------------------------------------------------------
 
@@ -146,9 +146,9 @@ export class OperationsService {
           // Never move "last serviced" backwards when logging an old visit.
           ...(!eq.lastServicedAt || asDate(dto.servicedAt) >= eq.lastServicedAt
             ? {
-                lastServicedAt: asDate(dto.servicedAt),
-                nextDueAt: due ? asDate(due) : null,
-              }
+              lastServicedAt: asDate(dto.servicedAt),
+              nextDueAt: due ? asDate(due) : null,
+            }
             : {}),
         },
       }),
@@ -180,7 +180,7 @@ export class OperationsService {
       where: {
         branchId,
         ...(category &&
-        ['SOP', 'CONTRACT', 'RECIPE', 'PURCHASE', 'OTHER'].includes(category)
+          ['SOP', 'CONTRACT', 'RECIPE', 'PURCHASE', 'OTHER'].includes(category)
           ? { category: category as DocumentDto['category'] }
           : {}),
       },

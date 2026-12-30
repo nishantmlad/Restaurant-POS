@@ -132,11 +132,11 @@ export default function OrderViewPage() {
   const deliveryStage =
     order.type === "DELIVERY"
       ? resolveDeliveryTrackingStage({
-          status: order.status,
-          acceptance: order.acceptance,
-          deliveryStatus: order.deliveryStatus,
-          kotStatuses: order.kots.map((k) => k.status),
-        })
+        status: order.status,
+        acceptance: order.acceptance,
+        deliveryStatus: order.deliveryStatus,
+        kotStatuses: order.kots.map((k) => k.status),
+      })
       : null;
 
   return (
@@ -214,11 +214,11 @@ export default function OrderViewPage() {
                       err instanceof ApiError ? err.message : "Could not print to the thermal printer",
                       branchId
                         ? {
-                            action: {
-                              label: "Use browser print",
-                              onClick: () => openReceiptPrint(order.id, branchId),
-                            },
-                          }
+                          action: {
+                            label: "Use browser print",
+                            onClick: () => openReceiptPrint(order.id, branchId),
+                          },
+                        }
                         : undefined,
                     ),
                 },

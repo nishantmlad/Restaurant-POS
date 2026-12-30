@@ -18,7 +18,7 @@ const NEXT_STATUS: Record<QuotationStatus, QuotationStatus[]> = {
 
 @Injectable()
 export class SupplierQuotationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   listQuotations(branchId: string, ingredientId?: string) {
     return this.prisma.supplierQuotation.findMany({

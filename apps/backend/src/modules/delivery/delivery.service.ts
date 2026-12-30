@@ -57,7 +57,7 @@ export class DeliveryService {
     private readonly messaging: MessagingService,
     @Optional() private readonly gateway?: PaymentGatewayService,
     @Optional() private readonly notifications?: NotificationsService,
-  ) {}
+  ) { }
 
   // --- Zones ---------------------------------------------------------------
 
@@ -173,34 +173,34 @@ export class DeliveryService {
           where: { id: driverId },
           select: { id: true, name: true, phone: true, email: true },
         }),
-      this.prisma.order.findMany({
-        where: {
-          branchId,
-          type: 'DELIVERY',
-          driverId,
-          status: { not: 'CANCELLED' },
-          deliveryStatus: { in: ['ASSIGNED', 'PICKED_UP'] },
-        },
-        include: ORDER_INCLUDE,
-        orderBy: { createdAt: 'asc' },
-      }),
-      this.prisma.order.findMany({
-        where: {
-          branchId,
-          type: 'DELIVERY',
-          driverId,
-          status: { not: 'CANCELLED' },
-          deliveryStatus: 'DELIVERED',
-          deliveredAt: { gte: start, lt: end },
-        },
-        include: ORDER_INCLUDE,
-        orderBy: { deliveredAt: 'desc' },
-      }),
-      this.prisma.driverCashSettlement.findUnique({
-        where: { branchId_driverId_date: { branchId, driverId, date } },
-        include: { collectedBy: { select: { id: true, name: true } } },
-      }),
-    ]);
+        this.prisma.order.findMany({
+          where: {
+            branchId,
+            type: 'DELIVERY',
+            driverId,
+            status: { not: 'CANCELLED' },
+            deliveryStatus: { in: ['ASSIGNED', 'PICKED_UP'] },
+          },
+          include: ORDER_INCLUDE,
+          orderBy: { createdAt: 'asc' },
+        }),
+        this.prisma.order.findMany({
+          where: {
+            branchId,
+            type: 'DELIVERY',
+            driverId,
+            status: { not: 'CANCELLED' },
+            deliveryStatus: 'DELIVERED',
+            deliveredAt: { gte: start, lt: end },
+          },
+          include: ORDER_INCLUDE,
+          orderBy: { deliveredAt: 'desc' },
+        }),
+        this.prisma.driverCashSettlement.findUnique({
+          where: { branchId_driverId_date: { branchId, driverId, date } },
+          include: { collectedBy: { select: { id: true, name: true } } },
+        }),
+      ]);
 
     const pendingCodToCollect = activeOrders.reduce((sum, o) => {
       const paid = (o.payments ?? []).reduce((s, p) => s + Number(p.amount), 0);
@@ -243,13 +243,13 @@ export class DeliveryService {
       totalCodCashToHandOver: settlement ? 0 : cashRounded,
       cashSettledToday: settlement
         ? {
-            id: settlement.id,
-            cashAmount: Number(settlement.cashAmount),
-            upiAmount: Number(settlement.upiAmount),
-            settledAt: settlement.settledAt,
-            collectedByName: settlement.collectedBy.name,
-            notes: settlement.notes,
-          }
+          id: settlement.id,
+          cashAmount: Number(settlement.cashAmount),
+          upiAmount: Number(settlement.upiAmount),
+          settledAt: settlement.settledAt,
+          collectedByName: settlement.collectedBy.name,
+          notes: settlement.notes,
+        }
         : null,
       googleMapsEnabled: branch?.googleMapsEnabled ?? true,
       googleMapsRegion: branch?.googleMapsRegion ?? null,
@@ -456,13 +456,13 @@ export class DeliveryService {
         orders: entry.orders,
         settlement: settlement
           ? {
-              id: settlement.id,
-              cashAmount: Number(settlement.cashAmount),
-              upiAmount: Number(settlement.upiAmount),
-              settledAt: settlement.settledAt,
-              collectedByName: settlement.collectedBy.name,
-              notes: settlement.notes,
-            }
+            id: settlement.id,
+            cashAmount: Number(settlement.cashAmount),
+            upiAmount: Number(settlement.upiAmount),
+            settledAt: settlement.settledAt,
+            collectedByName: settlement.collectedBy.name,
+            notes: settlement.notes,
+          }
           : null,
       };
     });

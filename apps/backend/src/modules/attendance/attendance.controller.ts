@@ -12,7 +12,7 @@ export class AttendanceController {
   constructor(
     private readonly attendance: AttendanceService,
     private readonly branchAccess: BranchAccessService,
-  ) {}
+  ) { }
 
   // Any signed-in staff member can clock themselves in/out.
   @Auth()

@@ -40,7 +40,7 @@ export class MarketingService {
     private readonly time: BranchTimeService,
     private readonly messaging: MessagingService,
     private readonly webhooks: WebhooksService,
-  ) {}
+  ) { }
 
   // --- Coupons -------------------------------------------------------------
 

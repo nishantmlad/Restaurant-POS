@@ -24,7 +24,7 @@ export class IntegrationApiKeysService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly branchAccess: BranchAccessService,
-  ) {}
+  ) { }
 
   private generateToken(): { raw: string; hash: string; lastFour: string } {
     const raw = `${TOKEN_PREFIX}${randomBytes(24).toString('base64url')}`;

@@ -22,7 +22,7 @@ export class TablesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeGateway,
-  ) {}
+  ) { }
 
   listFloors(branchId: string) {
     return this.prisma.floor.findMany({

@@ -32,7 +32,7 @@ export class InventoryService {
     private readonly stockService: StockService,
     private readonly notifications: NotificationsService,
     @Optional() private readonly messaging?: MessagingService,
-  ) {}
+  ) { }
 
   // --- Ingredients ----------------------------------------------------------
 

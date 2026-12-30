@@ -35,7 +35,7 @@ export class LedgerController {
   constructor(
     private readonly ledger: LedgerService,
     private readonly branchAccess: BranchAccessService,
-  ) {}
+  ) { }
 
   private access(u: SessionUser, branchId: string) {
     return this.branchAccess.assertAccess(u.restaurantId, branchId);

@@ -15,7 +15,7 @@ import { PublicMenuService } from './public-menu.service';
 @ApiTags('public')
 @Controller('v1/public')
 export class PublicMenuController {
-  constructor(private readonly publicMenuService: PublicMenuService) {}
+  constructor(private readonly publicMenuService: PublicMenuService) { }
 
   @Get('branches')
   getPublicBranches() {

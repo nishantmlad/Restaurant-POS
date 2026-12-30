@@ -68,7 +68,7 @@ export class OrdersService {
     private readonly marketing: MarketingService,
     private readonly webhooks: WebhooksService,
     private readonly verifactu: VerifactuService,
-  ) {}
+  ) { }
 
   async listOpen(branchId: string, tableId?: string) {
     return this.prisma.order.findMany({
@@ -203,9 +203,9 @@ export class OrdersService {
           customer:
             order.customer?.name || order.guestName || order.deliveryPhone || order.customer?.phone
               ? {
-                  name: order.customer?.name || order.guestName || 'Guest',
-                  phone: order.deliveryPhone || order.customer?.phone || null,
-                }
+                name: order.customer?.name || order.guestName || 'Guest',
+                phone: order.deliveryPhone || order.customer?.phone || null,
+              }
               : null,
           deliveryAddress: order.deliveryAddress ?? null,
           deliveryPincode: order.deliveryPincode ?? null,
@@ -476,14 +476,14 @@ export class OrdersService {
           scheduledFor,
           ...(delivery
             ? {
-                deliveryZoneId: delivery.deliveryZoneId,
-                deliveryFee: delivery.deliveryFee,
-                deliveryAddress: delivery.deliveryAddress,
-                deliveryPincode: delivery.deliveryPincode,
-                deliveryPhone: delivery.deliveryPhone,
-                deliveryStatus: delivery.deliveryStatus,
-                deliveryEtaAt: delivery.deliveryEtaAt,
-              }
+              deliveryZoneId: delivery.deliveryZoneId,
+              deliveryFee: delivery.deliveryFee,
+              deliveryAddress: delivery.deliveryAddress,
+              deliveryPincode: delivery.deliveryPincode,
+              deliveryPhone: delivery.deliveryPhone,
+              deliveryStatus: delivery.deliveryStatus,
+              deliveryEtaAt: delivery.deliveryEtaAt,
+            }
             : {}),
           items: {
             create: lineInputs.map((line) => ({
@@ -723,16 +723,16 @@ export class OrdersService {
           ? { status: 'OPEN', acceptance: 'PENDING' }
           : tab === 'active'
             ? {
-                status: { in: ['OPEN', 'BILLED'] },
-                acceptance: { not: 'PENDING' },
-              }
+              status: { in: ['OPEN', 'BILLED'] },
+              acceptance: { not: 'PENDING' },
+            }
             : {
-                OR: [
-                  { status: { in: ['PAID', 'CANCELLED'] } },
-                  { acceptance: 'REJECTED' },
-                ],
-                createdAt: { gte: new Date(Date.now() - 7 * 86_400_000) },
-              };
+              OR: [
+                { status: { in: ['PAID', 'CANCELLED'] } },
+                { acceptance: 'REJECTED' },
+              ],
+              createdAt: { gte: new Date(Date.now() - 7 * 86_400_000) },
+            };
     return this.prisma.order.findMany({
       where: {
         branchId,
@@ -1571,9 +1571,9 @@ export class OrdersService {
     const entry = locked
       ? order.discountType
         ? {
-            type: order.discountType,
-            value: Number(order.discountValue ?? 0),
-          }
+          type: order.discountType,
+          value: Number(order.discountValue ?? 0),
+        }
         : null
       : manualDiscountEntry(adj.discountPercent ?? 0, adj.discountFlat ?? 0);
     return {
@@ -1717,8 +1717,8 @@ export class OrdersService {
       ...(dto.deliveryPhone?.trim()
         ? { deliveryPhone: dto.deliveryPhone.trim() }
         : !order.deliveryPhone &&
-            effectiveDeliveryPhone &&
-            order.type === 'DELIVERY'
+          effectiveDeliveryPhone &&
+          order.type === 'DELIVERY'
           ? { deliveryPhone: effectiveDeliveryPhone }
           : {}),
     };
@@ -1840,20 +1840,20 @@ export class OrdersService {
         const lockedFigures = locked
           ? {}
           : {
-              ...(effectiveCustomerId && !order.customerId
-                ? { customerId: effectiveCustomerId }
-                : {}),
-              discountAmount: bill.discountAmount,
-              discountType: entry?.type ?? null,
-              discountValue: entry?.value ?? null,
-              taxAmount: bill.taxAmount,
-              couponCode: auto.couponCode ?? null,
-              promotionName: auto.promotionName ?? null,
-              loyaltyPointsRedeemed: actualPointsRedeemed,
-              loyaltyDiscountAmount,
-              tipAmount: bill.tipAmount,
-              totalAmount: bill.totalDue,
-            };
+            ...(effectiveCustomerId && !order.customerId
+              ? { customerId: effectiveCustomerId }
+              : {}),
+            discountAmount: bill.discountAmount,
+            discountType: entry?.type ?? null,
+            discountValue: entry?.value ?? null,
+            taxAmount: bill.taxAmount,
+            couponCode: auto.couponCode ?? null,
+            promotionName: auto.promotionName ?? null,
+            loyaltyPointsRedeemed: actualPointsRedeemed,
+            loyaltyDiscountAmount,
+            tipAmount: bill.tipAmount,
+            totalAmount: bill.totalDue,
+          };
 
         if (!settlement.fullyPaid) {
           await tx.order.update({

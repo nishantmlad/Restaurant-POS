@@ -113,7 +113,7 @@ export class MessagingService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
-  ) {}
+  ) { }
 
   async onModuleInit() {
     await this.ensureColumn();
@@ -222,82 +222,82 @@ export class MessagingService implements OnModuleInit {
       configured: true,
       whatsapp: dto.whatsapp
         ? {
-            enabled: dto.whatsapp.enabled ?? current.whatsapp.enabled,
-            provider: dto.whatsapp.provider ?? current.whatsapp.provider,
-            phoneNumberId:
-              dto.whatsapp.phoneNumberId !== undefined
-                ? dto.whatsapp.phoneNumberId ?? ''
-                : current.whatsapp.phoneNumberId,
-            accessToken:
-              dto.whatsapp.accessToken !== undefined &&
+          enabled: dto.whatsapp.enabled ?? current.whatsapp.enabled,
+          provider: dto.whatsapp.provider ?? current.whatsapp.provider,
+          phoneNumberId:
+            dto.whatsapp.phoneNumberId !== undefined
+              ? dto.whatsapp.phoneNumberId ?? ''
+              : current.whatsapp.phoneNumberId,
+          accessToken:
+            dto.whatsapp.accessToken !== undefined &&
               !isMaskedValue(dto.whatsapp.accessToken)
-                ? dto.whatsapp.accessToken ?? ''
-                : current.whatsapp.accessToken,
-            accountSid:
-              dto.whatsapp.accountSid !== undefined
-                ? dto.whatsapp.accountSid ?? ''
-                : current.whatsapp.accountSid,
-            fromNumber:
-              dto.whatsapp.fromNumber !== undefined
-                ? dto.whatsapp.fromNumber ?? ''
-                : current.whatsapp.fromNumber,
-            apiUrl:
-              dto.whatsapp.apiUrl !== undefined
-                ? dto.whatsapp.apiUrl ?? ''
-                : current.whatsapp.apiUrl,
-          }
+              ? dto.whatsapp.accessToken ?? ''
+              : current.whatsapp.accessToken,
+          accountSid:
+            dto.whatsapp.accountSid !== undefined
+              ? dto.whatsapp.accountSid ?? ''
+              : current.whatsapp.accountSid,
+          fromNumber:
+            dto.whatsapp.fromNumber !== undefined
+              ? dto.whatsapp.fromNumber ?? ''
+              : current.whatsapp.fromNumber,
+          apiUrl:
+            dto.whatsapp.apiUrl !== undefined
+              ? dto.whatsapp.apiUrl ?? ''
+              : current.whatsapp.apiUrl,
+        }
         : current.whatsapp,
       sms: dto.sms
         ? {
-            enabled: dto.sms.enabled ?? current.sms.enabled,
-            provider: dto.sms.provider ?? current.sms.provider,
-            accountSid:
-              dto.sms.accountSid !== undefined
-                ? dto.sms.accountSid ?? ''
-                : current.sms.accountSid,
-            authToken:
-              dto.sms.authToken !== undefined &&
+          enabled: dto.sms.enabled ?? current.sms.enabled,
+          provider: dto.sms.provider ?? current.sms.provider,
+          accountSid:
+            dto.sms.accountSid !== undefined
+              ? dto.sms.accountSid ?? ''
+              : current.sms.accountSid,
+          authToken:
+            dto.sms.authToken !== undefined &&
               !isMaskedValue(dto.sms.authToken)
-                ? dto.sms.authToken ?? ''
-                : current.sms.authToken,
-            fromNumber:
-              dto.sms.fromNumber !== undefined
-                ? dto.sms.fromNumber ?? ''
-                : current.sms.fromNumber,
-            apiUrl:
-              dto.sms.apiUrl !== undefined
-                ? dto.sms.apiUrl ?? ''
-                : current.sms.apiUrl,
-            templateId:
-              dto.sms.templateId !== undefined
-                ? dto.sms.templateId ?? ''
-                : current.sms.templateId,
-          }
+              ? dto.sms.authToken ?? ''
+              : current.sms.authToken,
+          fromNumber:
+            dto.sms.fromNumber !== undefined
+              ? dto.sms.fromNumber ?? ''
+              : current.sms.fromNumber,
+          apiUrl:
+            dto.sms.apiUrl !== undefined
+              ? dto.sms.apiUrl ?? ''
+              : current.sms.apiUrl,
+          templateId:
+            dto.sms.templateId !== undefined
+              ? dto.sms.templateId ?? ''
+              : current.sms.templateId,
+        }
         : current.sms,
       email: dto.email
         ? {
-            enabled: dto.email.enabled ?? current.email.enabled,
-            provider: dto.email.provider ?? current.email.provider,
-            smtpHost:
-              dto.email.smtpHost !== undefined
-                ? dto.email.smtpHost ?? ''
-                : current.email.smtpHost,
-            smtpPort: dto.email.smtpPort ?? current.email.smtpPort,
-            smtpSecure: dto.email.smtpSecure ?? current.email.smtpSecure,
-            smtpUser:
-              dto.email.smtpUser !== undefined
-                ? dto.email.smtpUser ?? ''
-                : current.email.smtpUser,
-            smtpPass:
-              dto.email.smtpPass !== undefined &&
+          enabled: dto.email.enabled ?? current.email.enabled,
+          provider: dto.email.provider ?? current.email.provider,
+          smtpHost:
+            dto.email.smtpHost !== undefined
+              ? dto.email.smtpHost ?? ''
+              : current.email.smtpHost,
+          smtpPort: dto.email.smtpPort ?? current.email.smtpPort,
+          smtpSecure: dto.email.smtpSecure ?? current.email.smtpSecure,
+          smtpUser:
+            dto.email.smtpUser !== undefined
+              ? dto.email.smtpUser ?? ''
+              : current.email.smtpUser,
+          smtpPass:
+            dto.email.smtpPass !== undefined &&
               !isMaskedValue(dto.email.smtpPass)
-                ? dto.email.smtpPass ?? ''
-                : current.email.smtpPass,
-            fromEmail:
-              dto.email.fromEmail !== undefined
-                ? dto.email.fromEmail ?? ''
-                : current.email.fromEmail,
-          }
+              ? dto.email.smtpPass ?? ''
+              : current.email.smtpPass,
+          fromEmail:
+            dto.email.fromEmail !== undefined
+              ? dto.email.fromEmail ?? ''
+              : current.email.fromEmail,
+        }
         : current.email,
     };
 

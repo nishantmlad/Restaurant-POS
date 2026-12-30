@@ -23,7 +23,7 @@ export class CustomersController {
   constructor(
     private readonly customersService: CustomersService,
     private readonly branchAccess: BranchAccessService,
-  ) {}
+  ) { }
 
   @Auth('customers.manage')
   @Get()

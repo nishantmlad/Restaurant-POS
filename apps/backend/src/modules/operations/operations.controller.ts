@@ -40,7 +40,7 @@ export class OperationsController {
   constructor(
     private readonly ops: OperationsService,
     private readonly branchAccess: BranchAccessService,
-  ) {}
+  ) { }
 
   private access(u: SessionUser, branchId: string) {
     return this.branchAccess.assertAccess(u.restaurantId, branchId);

@@ -112,8 +112,8 @@ function OrderStatusDisplayPageInner({
       return (
         sp.get("branchId") ||
         sp.get("token") ||
-        localStorage.getItem("nodedr_order_status_branch") ||
-        localStorage.getItem("nodedr_branch_id")
+        localStorage.getItem("vetron_order_status_branch") ||
+        localStorage.getItem("vetron_branch_id")
       );
     }
     return null;
@@ -124,7 +124,7 @@ function OrderStatusDisplayPageInner({
 
   const [soundOn, setSoundOn] = useState<boolean>(() => {
     if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("nodedr_order_status_chime");
+      const saved = localStorage.getItem("vetron_order_status_chime");
       return saved !== null ? saved === "true" : true;
     }
     return true;
@@ -168,12 +168,12 @@ function OrderStatusDisplayPageInner({
   useEffect(() => {
     if (urlBranchId) {
       setBranchId(urlBranchId);
-      localStorage.setItem("nodedr_order_status_branch", urlBranchId);
+      localStorage.setItem("vetron_order_status_branch", urlBranchId);
       return;
     }
     const saved =
-      localStorage.getItem("nodedr_order_status_branch") ||
-      localStorage.getItem("nodedr_branch_id");
+      localStorage.getItem("vetron_order_status_branch") ||
+      localStorage.getItem("vetron_branch_id");
     if (saved) {
       setBranchId(saved);
     } else {
@@ -201,7 +201,7 @@ function OrderStatusDisplayPageInner({
 
   const selectBranch = (id: string) => {
     setBranchId(id);
-    localStorage.setItem("nodedr_order_status_branch", id);
+    localStorage.setItem("vetron_order_status_branch", id);
     setShowBranchModal(false);
   };
 
@@ -307,9 +307,9 @@ function OrderStatusDisplayPageInner({
   // 5. Fullscreen Handler
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
-      void document.documentElement.requestFullscreen().then(() => setIsFullscreen(true)).catch(() => {});
+      void document.documentElement.requestFullscreen().then(() => setIsFullscreen(true)).catch(() => { });
     } else {
-      void document.exitFullscreen().then(() => setIsFullscreen(false)).catch(() => {});
+      void document.exitFullscreen().then(() => setIsFullscreen(false)).catch(() => { });
     }
   };
 
@@ -364,7 +364,7 @@ function OrderStatusDisplayPageInner({
               const next = !soundOn;
               setSoundOn(next);
               if (typeof window !== "undefined") {
-                localStorage.setItem("nodedr_order_status_chime", String(next));
+                localStorage.setItem("vetron_order_status_chime", String(next));
               }
               if (next) playReadyChime();
             }}

@@ -27,7 +27,7 @@ export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
-  ) {}
+  ) { }
 
   list(restaurantId: string) {
     return this.prisma.user.findMany({
@@ -141,11 +141,11 @@ export class UsersService {
         passwordHash,
         ...(dto.branchIds
           ? {
-              branches: {
-                deleteMany: {},
-                create: dto.branchIds.map((branchId) => ({ branchId })),
-              },
-            }
+            branches: {
+              deleteMany: {},
+              create: dto.branchIds.map((branchId) => ({ branchId })),
+            },
+          }
           : {}),
       },
       select: SELECT,

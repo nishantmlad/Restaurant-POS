@@ -22,7 +22,7 @@ export class TransfersController {
   constructor(
     private readonly transfers: TransfersService,
     private readonly branchAccess: BranchAccessService,
-  ) {}
+  ) { }
 
   @Auth('inventory.manage')
   @Get()

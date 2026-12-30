@@ -37,7 +37,7 @@ export class MarketingController {
     private readonly marketing: MarketingService,
     private readonly branchAccess: BranchAccessService,
     private readonly audit: AuditService,
-  ) {}
+  ) { }
 
   private access(u: SessionUser, branchId: string) {
     return this.branchAccess.assertAccess(u.restaurantId, branchId);

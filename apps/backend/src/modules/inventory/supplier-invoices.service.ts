@@ -12,7 +12,7 @@ import { round2 } from '../../common/money';
 
 @Injectable()
 export class SupplierInvoicesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   listInvoices(branchId: string, supplierId?: string) {
     return this.prisma.supplierInvoice.findMany({
@@ -87,7 +87,7 @@ export class SupplierInvoicesService {
 
   // Read-modify-write inside the transaction, never a DB `increment` — same
   // Decimal-balance discipline this project uses everywhere else (see
-  // [[project_nodedr_restaurant_pos]] / [[project_nodedr_pos]] float-drift
+  // [[project_vetron_restaurant_pos]] / [[project_vetron_pos]] float-drift
   // lesson), so two concurrent payments against the same invoice can't
   // silently lose one of them.
   async recordPayment(

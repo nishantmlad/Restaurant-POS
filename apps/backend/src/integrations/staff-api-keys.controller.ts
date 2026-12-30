@@ -24,7 +24,7 @@ import { StaffApiKeysService } from './staff-api-keys.service';
 @ApiTags('integrations')
 @Controller('v1/staff-api-keys')
 export class StaffApiKeysController {
-  constructor(private readonly staffApiKeys: StaffApiKeysService) {}
+  constructor(private readonly staffApiKeys: StaffApiKeysService) { }
 
   @Auth()
   @Get()

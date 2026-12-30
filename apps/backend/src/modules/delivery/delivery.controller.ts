@@ -31,7 +31,7 @@ export class DeliveryController {
   constructor(
     private readonly delivery: DeliveryService,
     private readonly branchAccess: BranchAccessService,
-  ) {}
+  ) { }
 
   @Auth('delivery.manage')
   @Get('zones')

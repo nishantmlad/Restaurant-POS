@@ -40,7 +40,7 @@ export class SettingsController {
     private readonly settingsService: SettingsService,
     private readonly messagingService: MessagingService,
     private readonly branchAccess: BranchAccessService,
-  ) {}
+  ) { }
 
   @Get('restaurant/branding')
   getPublicBranding() {

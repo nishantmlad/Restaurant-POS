@@ -74,15 +74,15 @@ const FILTERS: {
   isRefunded?: boolean;
   isCancelled?: boolean;
 }[] = [
-  { key: "all", label: "All Orders" },
-  { key: "online", label: "Online Orders", channel: "ONLINE" },
-  { key: "offline", label: "Counter POS", channel: "STAFF" },
-  { key: "dinein", label: "Dine-in", type: "DINE_IN", icon: Utensils },
-  { key: "takeaway", label: "Takeaway", type: "TAKEAWAY", icon: ShoppingBag },
-  { key: "delivery", label: "Delivery", type: "DELIVERY", icon: Package },
-  { key: "refunded", label: "Refunded", icon: DollarSign, isRefunded: true },
-  { key: "cancelled", label: "Cancelled", icon: XCircle, isCancelled: true },
-];
+    { key: "all", label: "All Orders" },
+    { key: "online", label: "Online Orders", channel: "ONLINE" },
+    { key: "offline", label: "Counter POS", channel: "STAFF" },
+    { key: "dinein", label: "Dine-in", type: "DINE_IN", icon: Utensils },
+    { key: "takeaway", label: "Takeaway", type: "TAKEAWAY", icon: ShoppingBag },
+    { key: "delivery", label: "Delivery", type: "DELIVERY", icon: Package },
+    { key: "refunded", label: "Refunded", icon: DollarSign, isRefunded: true },
+    { key: "cancelled", label: "Cancelled", icon: XCircle, isCancelled: true },
+  ];
 
 function timeAgo(iso: string) {
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);

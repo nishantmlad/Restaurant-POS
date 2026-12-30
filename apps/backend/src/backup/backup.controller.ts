@@ -33,7 +33,7 @@ import { BackupService } from './backup.service';
 @ApiTags('backups')
 @Controller('v1/backups')
 export class BackupController {
-  constructor(private readonly backupService: BackupService) {}
+  constructor(private readonly backupService: BackupService) { }
 
   @Auth('backup.manage')
   @Get('status')

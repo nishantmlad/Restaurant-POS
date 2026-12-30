@@ -199,7 +199,7 @@ export class OrdersController {
     private readonly kotPrint: KotPrintService,
     private readonly verifactu: VerifactuService,
     private readonly messaging: MessagingService,
-  ) {}
+  ) { }
 
   @Auth('orders.create')
   @Get()
@@ -547,7 +547,7 @@ export class OrdersController {
   }
 
   // --- Direct-USB thermal printing (ESC/POS) ---------------------------------
-  // Ported from nodedr-pos, which has real hardware to verify against; this
+  // Ported from vetron-pos, which has real hardware to verify against; this
   // app's transport/byte-building code is identical in structure (see
   // escpos-usb.ts/escpos-receipt.ts file comments) but has only been
   // structurally verified here (module loads, correct 503 with no printer
@@ -590,8 +590,8 @@ export class OrdersController {
       connection === 'NETWORK'
         ? network?.reachable === true
         : lpDevices.length > 0 ||
-          libusbPrinter !== null ||
-          healthyWinPrinters.length > 0;
+        libusbPrinter !== null ||
+        healthyWinPrinters.length > 0;
     return {
       connection,
       lpDevices,
@@ -603,13 +603,13 @@ export class OrdersController {
         ? []
         : connection === 'NETWORK'
           ? [
-              network
-                ? `Cannot reach ${network.host}:${network.port} from the server${network.error ? ` (${network.error})` : ''}.`
-                : 'Network printing is selected but no printer address is set.',
-            ]
+            network
+              ? `Cannot reach ${network.host}:${network.port} from the server${network.error ? ` (${network.error})` : ''}.`
+              : 'Network printing is selected but no printer address is set.',
+          ]
           : [
-              'No printer detected. On the till, check `lsusb` lists it and `ls -l /dev/usb/lp0` exists; the backend container needs the USB passthrough from docker-compose.yml (Linux host only). A server in the cloud cannot reach a USB or LAN printer - use a network printer the server can reach, or the browser print buttons.',
-            ],
+            'No printer detected. On the till, check `lsusb` lists it and `ls -l /dev/usb/lp0` exists; the backend container needs the USB passthrough from docker-compose.yml (Linux host only). A server in the cloud cannot reach a USB or LAN printer - use a network printer the server can reach, or the browser print buttons.',
+          ],
     };
   }
 
@@ -692,9 +692,9 @@ export class OrdersController {
     const profile =
       width === '58' || width === '80'
         ? resolveProfile({
-            paperWidthMm: Number(width),
-            codepage: stored.codepage,
-          })
+          paperWidthMm: Number(width),
+          codepage: stored.codepage,
+        })
         : stored;
     const job = buildReceiptEscPosJob({
       restaurantName: order.branch.restaurant.name,

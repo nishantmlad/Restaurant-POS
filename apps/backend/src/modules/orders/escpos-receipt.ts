@@ -423,9 +423,9 @@ export function buildReceiptEscPosJob({
   w.rule();
   w.text(
     template?.footerNote?.trim() ||
-      (order.isProvisional
-        ? 'Bill only - not a receipt. Payment pending.'
-        : 'Thank you! Visit again.'),
+    (order.isProvisional
+      ? 'Bill only - not a receipt. Payment pending.'
+      : 'Thank you! Visit again.'),
     { align: 'center' },
   );
   return {

@@ -36,7 +36,7 @@ export class ReportSchedulesController {
     private readonly schedules: ReportSchedulesService,
     private readonly messaging: MessagingService,
     private readonly branchAccess: BranchAccessService,
-  ) {}
+  ) { }
 
   @Auth('reports.access', 'data.export')
   @Get()

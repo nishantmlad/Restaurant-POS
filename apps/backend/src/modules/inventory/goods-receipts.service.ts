@@ -14,7 +14,7 @@ type PurchaseOrderWithItems = Prisma.PurchaseOrderGetPayload<{
 
 @Injectable()
 export class GoodsReceiptsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   listGoodsReceipts(branchId: string) {
     return this.prisma.goodsReceipt.findMany({
@@ -176,8 +176,8 @@ export class GoodsReceiptsService {
         const newCost =
           newStock > 0
             ? round4(
-                (oldStock * oldCost + item.quantity * item.unitCost) / newStock,
-              )
+              (oldStock * oldCost + item.quantity * item.unitCost) / newStock,
+            )
             : oldCost;
 
         await tx.ingredient.update({
@@ -195,7 +195,7 @@ export class GoodsReceiptsService {
           receivedByPoItem.set(
             item.purchaseOrderItemId,
             (receivedByPoItem.get(item.purchaseOrderItemId) ?? 0) +
-              item.quantity,
+            item.quantity,
           );
         }
       }

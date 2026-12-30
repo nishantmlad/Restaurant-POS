@@ -24,7 +24,7 @@ export class GiftCardsController {
   constructor(
     private readonly giftCardsService: GiftCardsService,
     private readonly branchAccess: BranchAccessService,
-  ) {}
+  ) { }
 
   @Auth('customers.manage')
   @Get()

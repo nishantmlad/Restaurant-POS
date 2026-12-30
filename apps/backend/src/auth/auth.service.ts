@@ -23,7 +23,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly twoFactor: TwoFactorService,
-  ) {}
+  ) { }
 
   private toSessionUser(user: {
     id: string;

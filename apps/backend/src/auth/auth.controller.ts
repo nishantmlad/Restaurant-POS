@@ -26,7 +26,7 @@ import { Auth } from '../common/decorators/auth.decorator';
 import { AuthService } from './auth.service';
 import { TwoFactorService } from './two-factor.service';
 
-const SESSION_COOKIE = 'nodedr_session';
+const SESSION_COOKIE = 'vetron_pos_session';
 const COOKIE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
 // A `Secure` cookie is silently dropped by every browser on a plain
@@ -47,7 +47,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly twoFactor: TwoFactorService,
-  ) {}
+  ) { }
 
   // Tighter than the app-wide default — unauthenticated and creates a full
   // restaurant + owner account, a more attractive abuse target than login.

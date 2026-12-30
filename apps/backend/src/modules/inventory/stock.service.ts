@@ -18,7 +18,7 @@ export interface StockConsumptionPortion {
 
 @Injectable()
 export class StockService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   listMovements(branchId: string, ingredientId: string) {
     return this.prisma.stockMovement.findMany({

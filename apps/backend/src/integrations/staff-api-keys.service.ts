@@ -21,7 +21,7 @@ const MAX_ACTIVE_KEYS_PER_USER = 10;
 // exactly once at creation and never persisted or retrievable again.
 @Injectable()
 export class StaffApiKeysService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   private generateToken(): { raw: string; hash: string; lastFour: string } {
     const raw = `${TOKEN_PREFIX}${randomBytes(24).toString('base64url')}`;

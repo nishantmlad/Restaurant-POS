@@ -1,5 +1,5 @@
 # Built from the MONOREPO ROOT context (see docker-compose.yml `context: .`)
-# because this app depends on the workspace package @nodedr-restaurant/types.
+# because this app depends on the workspace package @vetron-pos/types.
 
 FROM node:22-alpine AS base
 RUN corepack enable
@@ -22,7 +22,7 @@ RUN pnpm install --frozen-lockfile
 # --- builder ---
 # BACKEND_URL is a build ARG, not a runtime env — Next.js bakes rewrite
 # destinations into the routes manifest at build time (see next.config.ts
-# and ARCHITECTURE.md's "reused from nodedr-pos" section for why a runtime
+# and ARCHITECTURE.md's "reused from vetron-pos" section for why a runtime
 # env silently falls back to the default instead).
 FROM deps AS builder
 ARG BACKEND_URL=http://backend:4000

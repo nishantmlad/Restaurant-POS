@@ -38,7 +38,7 @@ export interface RecordAuditLogInput {
 // problem (e.g. by denormalizing `restaurantId` onto `AuditLog` directly).
 @Injectable()
 export class AuditService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   async record(input: RecordAuditLogInput): Promise<void> {
     await this.prisma.auditLog.create({
@@ -60,11 +60,11 @@ export class AuditService {
       ...(action ? { action } : {}),
       ...(from || to
         ? {
-            createdAt: {
-              ...(from ? { gte: from } : {}),
-              ...(to ? { lte: to } : {}),
-            },
-          }
+          createdAt: {
+            ...(from ? { gte: from } : {}),
+            ...(to ? { lte: to } : {}),
+          },
+        }
         : {}),
     };
 

@@ -32,7 +32,7 @@ export class VerifactuController {
   constructor(
     private readonly service: VerifactuService,
     private readonly branchAccess: BranchAccessService,
-  ) {}
+  ) { }
 
   @Auth('settings.manage')
   @Get('settings')

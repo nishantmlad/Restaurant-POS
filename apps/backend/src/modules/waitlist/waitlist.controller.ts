@@ -26,7 +26,7 @@ export class WaitlistController {
   constructor(
     private readonly waitlistService: WaitlistService,
     private readonly branchAccess: BranchAccessService,
-  ) {}
+  ) { }
 
   @Auth('reservations.manage')
   @Get()

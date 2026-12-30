@@ -30,7 +30,7 @@ export class KdsController {
   constructor(
     private readonly kdsService: KdsService,
     private readonly branchAccess: BranchAccessService,
-  ) {}
+  ) { }
 
   @Auth('kds.manage')
   @Get('stations')

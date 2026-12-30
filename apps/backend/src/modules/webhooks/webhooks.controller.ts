@@ -27,7 +27,7 @@ const createSchema = z.object({
 @ApiTags('webhooks')
 @Controller('v1/webhooks')
 export class WebhooksController {
-  constructor(private readonly webhooks: WebhooksService) {}
+  constructor(private readonly webhooks: WebhooksService) { }
 
   @Auth('settings.manage')
   @Get('events')

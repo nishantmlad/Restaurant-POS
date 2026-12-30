@@ -35,7 +35,7 @@ export class IntegrationsService {
     private readonly orders: OrdersService,
     private readonly delivery: DeliveryService,
     private readonly reservations: ReservationsService,
-  ) {}
+  ) { }
 
   private async assertBranch(ctx: IntegrationKeyContext, branchId: string) {
     if (ctx.branchId && ctx.branchId !== branchId) {
@@ -106,12 +106,12 @@ export class IntegrationsService {
     });
     const customer = existing
       ? await this.prisma.customer.update({
-          where: { id: existing.id },
-          data: { name: dto.customerName || existing.name },
-        })
+        where: { id: existing.id },
+        data: { name: dto.customerName || existing.name },
+      })
       : await this.prisma.customer.create({
-          data: { branchId, name: dto.customerName, phone: dto.customerPhone },
-        });
+        data: { branchId, name: dto.customerName, phone: dto.customerPhone },
+      });
 
     // An external order has no staff member behind it, but Order.createdById
     // is a required FK — attribute it to any staff linked to the branch

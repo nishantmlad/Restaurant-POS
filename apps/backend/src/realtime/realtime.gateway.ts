@@ -49,8 +49,7 @@ const isGatewayAllowedOrigin = (origin?: string) => {
   },
 })
 export class RealtimeGateway
-  implements OnGatewayConnection, OnGatewayDisconnect
-{
+  implements OnGatewayConnection, OnGatewayDisconnect {
   private readonly logger = new Logger(RealtimeGateway.name);
 
   @WebSocketServer()
@@ -60,7 +59,7 @@ export class RealtimeGateway
     private readonly jwt: JwtService,
     private readonly prisma: PrismaService,
     private readonly branchAccess: BranchAccessService,
-  ) {}
+  ) { }
 
   // Every other realtime event (KOT contents, table/order status, customer
   // names) is scoped to whichever branch room a socket joins — before this
@@ -155,7 +154,7 @@ export class RealtimeGateway
       const idx = part.indexOf('=');
       if (idx === -1) continue;
       const name = part.slice(0, idx).trim();
-      if (name === 'nodedr_session') {
+      if (name === 'vetron_session') {
         return decodeURIComponent(part.slice(idx + 1).trim());
       }
     }

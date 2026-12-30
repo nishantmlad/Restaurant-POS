@@ -69,8 +69,8 @@ export function OrderDetailDialog({
   const phone = order?.deliveryPhone ?? order?.customer?.phone ?? null;
   const waHref = phone
     ? `https://wa.me/${phone.replace(/[^\d]/g, "")}?text=${encodeURIComponent(
-        `Hi, this is regarding your order #${order?.orderNumber}.`,
-      )}`
+      `Hi, this is regarding your order #${order?.orderNumber}.`,
+    )}`
     : null;
 
   return (
@@ -355,9 +355,9 @@ export function OrderDetailDialog({
                               {
                                 action: branchId
                                   ? {
-                                      label: "Use browser print",
-                                      onClick: () => openReceiptPrint(order.id, branchId),
-                                    }
+                                    label: "Use browser print",
+                                    onClick: () => openReceiptPrint(order.id, branchId),
+                                  }
                                   : undefined,
                               },
                             ),

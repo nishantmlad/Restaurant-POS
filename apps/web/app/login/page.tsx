@@ -47,47 +47,47 @@ const workflowSteps: {
   metricValue: string;
   footer: string;
 }[] = [
-  {
-    id: "qr",
-    label: "1. QR Order",
-    badge: "QR Scanned",
-    title: "Direct Table Ordering",
-    desc: "Guests scan the table QR code and place orders directly without waiting for staff.",
-    metricLabel: "Order Speed",
-    metricValue: "0s Waiter Lag",
-    footer: "Auto-routed to kitchen display",
-  },
-  {
-    id: "kds",
-    label: "2. Kitchen KDS",
-    badge: "Preparing",
-    title: "Station KOT Routing",
-    desc: "Tickets route straight to grill, bar, or fryer screens with live prep-time alerts.",
-    metricLabel: "Prep Time",
-    metricValue: "4m 12s Avg",
-    footer: "Audio chime + color-coded timers",
-  },
-  {
-    id: "pos",
-    label: "3. Counter POS",
-    badge: "Settled",
-    title: "Offline-First Billing",
-    desc: "Print GST bills and thermal receipts over local LAN even if internet drops.",
-    metricLabel: "Uptime",
-    metricValue: "100% Local LAN",
-    footer: "Auto-syncs when online",
-  },
-  {
-    id: "payout",
-    label: "4. 0% Cut",
-    badge: "0% Fee",
-    title: "Keep Every Rupee",
-    desc: "Flat predictable subscription with zero per-order commissions across all outlets.",
-    metricLabel: "Platform Fee",
-    metricValue: "₹0 Per Order",
-    footer: "Direct settlement to your bank",
-  },
-];
+    {
+      id: "qr",
+      label: "1. QR Order",
+      badge: "QR Scanned",
+      title: "Direct Table Ordering",
+      desc: "Guests scan the table QR code and place orders directly without waiting for staff.",
+      metricLabel: "Order Speed",
+      metricValue: "0s Waiter Lag",
+      footer: "Auto-routed to kitchen display",
+    },
+    {
+      id: "kds",
+      label: "2. Kitchen KDS",
+      badge: "Preparing",
+      title: "Station KOT Routing",
+      desc: "Tickets route straight to grill, bar, or fryer screens with live prep-time alerts.",
+      metricLabel: "Prep Time",
+      metricValue: "4m 12s Avg",
+      footer: "Audio chime + color-coded timers",
+    },
+    {
+      id: "pos",
+      label: "3. Counter POS",
+      badge: "Settled",
+      title: "Offline-First Billing",
+      desc: "Print GST bills and thermal receipts over local LAN even if internet drops.",
+      metricLabel: "Uptime",
+      metricValue: "100% Local LAN",
+      footer: "Auto-syncs when online",
+    },
+    {
+      id: "payout",
+      label: "4. 0% Cut",
+      badge: "0% Fee",
+      title: "Keep Every Rupee",
+      desc: "Flat predictable subscription with zero per-order commissions across all outlets.",
+      metricLabel: "Platform Fee",
+      metricValue: "₹0 Per Order",
+      footer: "Direct settlement to your bank",
+    },
+  ];
 
 export default function LoginPage() {
   const router = useRouter();
@@ -197,9 +197,8 @@ export default function LoginPage() {
                     key={step.id}
                     type="button"
                     onClick={() => setActiveStep(step.id)}
-                    className={`relative rounded-lg px-2 py-1.5 text-center text-[11px] font-semibold transition-colors ${
-                      active ? "text-primary" : "text-muted-foreground hover:text-foreground"
-                    }`}
+                    className={`relative rounded-lg px-2 py-1.5 text-center text-[11px] font-semibold transition-colors ${active ? "text-primary" : "text-muted-foreground hover:text-foreground"
+                      }`}
                   >
                     {active && (
                       <motion.span

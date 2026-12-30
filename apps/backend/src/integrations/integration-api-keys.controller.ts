@@ -21,7 +21,7 @@ import { IntegrationApiKeysService } from './integration-api-keys.service';
 @ApiTags('integrations')
 @Controller('v1/integration-api-keys')
 export class IntegrationApiKeysController {
-  constructor(private readonly integrationApiKeys: IntegrationApiKeysService) {}
+  constructor(private readonly integrationApiKeys: IntegrationApiKeysService) { }
 
   @Auth('settings.manage')
   @Get()

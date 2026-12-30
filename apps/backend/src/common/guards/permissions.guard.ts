@@ -14,7 +14,7 @@ import type { AuthenticatedRequest } from '../types/authenticated-request';
 
 @Injectable()
 export class PermissionsGuard implements CanActivate {
-  constructor(private readonly reflector: Reflector) {}
+  constructor(private readonly reflector: Reflector) { }
 
   canActivate(context: ExecutionContext): boolean {
     const required = this.reflector.getAllAndOverride<PermissionKey[]>(

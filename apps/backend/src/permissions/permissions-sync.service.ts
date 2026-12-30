@@ -16,7 +16,7 @@ const ALWAYS_FULL_ACCESS_ROLES = ['OWNER', 'ADMINISTRATOR'] as const;
 export class PermissionsSyncService implements OnModuleInit {
   private readonly logger = new Logger(PermissionsSyncService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   async onModuleInit() {
     await this.sync();

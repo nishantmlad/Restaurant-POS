@@ -32,7 +32,7 @@ export class RolesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
-  ) {}
+  ) { }
 
   list(restaurantId: string) {
     return this.prisma.role.findMany({

@@ -17,7 +17,7 @@ import { AggregatorsService, type SaveConnectionDto } from './aggregators.servic
 @ApiTags('aggregators')
 @Controller('v1/aggregators')
 export class AggregatorsController {
-  constructor(private readonly aggregators: AggregatorsService) {}
+  constructor(private readonly aggregators: AggregatorsService) { }
 
   @Auth('settings.manage')
   @Get()

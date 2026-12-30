@@ -33,7 +33,7 @@ export class TablesController {
   constructor(
     private readonly tablesService: TablesService,
     private readonly branchAccess: BranchAccessService,
-  ) {}
+  ) { }
 
   @Auth('tables.view')
   @Get('requests')

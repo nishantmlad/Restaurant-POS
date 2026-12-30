@@ -13,7 +13,7 @@ function esc(value: string | number | null | undefined): string {
     /[&<>"']/g,
     (c) =>
       ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
-        c
+      c
       ]!,
   );
 }

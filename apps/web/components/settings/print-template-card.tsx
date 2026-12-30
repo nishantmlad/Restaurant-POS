@@ -795,9 +795,8 @@ export function PrintTemplateCard() {
                                 }
                               >
                                 <span
-                                  className={`h-1.5 w-1.5 rounded-full ${
-                                    isReady ? "bg-emerald-500" : "bg-amber-500/70"
-                                  }`}
+                                  className={`h-1.5 w-1.5 rounded-full ${isReady ? "bg-emerald-500" : "bg-amber-500/70"
+                                    }`}
                                 />
                                 {wp.name}
                                 {port ? ` (${port})` : ""}

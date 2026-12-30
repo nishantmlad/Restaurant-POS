@@ -1,4 +1,4 @@
-// Self-printing HTML receipt — ported from nodedr-pos's
+// Self-printing HTML receipt — ported from vetron-pos's
 // backend/src/lib/receipt.js (same 80mm-thermal-safe layout rules: @page
 // margin 0, left-aligned body, box-sizing border-box so 80mm stays 80mm
 // after padding). Loaded into a hidden iframe by the frontend
@@ -42,7 +42,7 @@ function esc(value: string | number | null | undefined): string {
     /[&<>"']/g,
     (c) =>
       ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
-        c
+      c
       ]!,
   );
 }
@@ -263,11 +263,10 @@ export function buildReceiptHtml({
         .join('');
       return `
         <tr>
-          <td>${esc(item.nameSnapshot)}${modifierLines}${
-            showItemTaxRate && Number(item.taxRateSnapshot) > 0
-              ? `<div class="sub">${esc(taxLabel)} @ ${item.taxRateSnapshot}%</div>`
-              : ''
-          }</td>
+          <td>${esc(item.nameSnapshot)}${modifierLines}${showItemTaxRate && Number(item.taxRateSnapshot) > 0
+          ? `<div class="sub">${esc(taxLabel)} @ ${item.taxRateSnapshot}%</div>`
+          : ''
+        }</td>
           <td class="num">${item.quantity}</td>
           <td class="num">${money(item.unitPriceSnapshot)}</td>
           <td class="num">${money(item.lineTotal)}</td>
@@ -329,22 +328,22 @@ export function buildReceiptHtml({
 
   const paymentRows = showPaymentDetails
     ? order.payments.flatMap((p) => {
-        const rows = [
-          `<tr><td>Paid (${esc(p.method)})</td><td class="num">${money(p.amount)}</td></tr>`,
-        ];
-        if (p.tendered != null && p.changeGiven != null && p.changeGiven > 0) {
-          rows.push(
-            `<tr><td class="sub">&nbsp;&nbsp;Received</td><td class="num sub">${money(p.tendered)}</td></tr>`,
-            `<tr><td class="sub">&nbsp;&nbsp;Change</td><td class="num sub">${money(p.changeGiven)}</td></tr>`,
-          );
-        }
-        return rows;
-      })
+      const rows = [
+        `<tr><td>Paid (${esc(p.method)})</td><td class="num">${money(p.amount)}</td></tr>`,
+      ];
+      if (p.tendered != null && p.changeGiven != null && p.changeGiven > 0) {
+        rows.push(
+          `<tr><td class="sub">&nbsp;&nbsp;Received</td><td class="num sub">${money(p.tendered)}</td></tr>`,
+          `<tr><td class="sub">&nbsp;&nbsp;Change</td><td class="num sub">${money(p.changeGiven)}</td></tr>`,
+        );
+      }
+      return rows;
+    })
     : [];
   const settlementRows =
     showPaymentDetails &&
-    order.amountPaid !== undefined &&
-    order.balanceDue !== undefined
+      order.amountPaid !== undefined &&
+      order.balanceDue !== undefined
       ? `<hr class="rule"><table class="totals">
           <tr><td>Amount paid</td><td class="num">${money(order.amountPaid)}</td></tr>
           <tr class="grand"><td>Balance due</td><td class="num">${money(order.balanceDue)}</td></tr>
@@ -426,17 +425,17 @@ export function buildReceiptHtml({
       Order: #${esc(order.orderNumber)} · ${esc(order.type.replace('_', ' '))}
       ${order.table ? `<br>Table: ${esc(order.table.label)}` : ''}
       ${(() => {
-        const isDelivery = order.type === 'DELIVERY';
-        const showCust = showCustomer || isDelivery;
-        const custName = order.customer?.name || null;
-        const custPhone = order.deliveryPhone || order.customer?.phone || null;
-        const fullAddr = [order.deliveryAddress, order.deliveryPincode].filter(Boolean).join(', ');
-        if (!showCust) return '';
-        if (isDelivery) {
-          return `${custName ? `<br>Customer: ${esc(custName)}` : ''}${custPhone ? `<br>Phone: ${esc(custPhone)}` : ''}${fullAddr ? `<br>Address: ${esc(fullAddr)}` : ''}`;
-        }
-        return `${custName ? `<br>Guest: ${esc(custName)}${custPhone && showPhone ? ` · ${esc(custPhone)}` : ''}` : ''}${fullAddr ? `<br>Address: ${esc(fullAddr)}` : ''}`;
-      })()}
+      const isDelivery = order.type === 'DELIVERY';
+      const showCust = showCustomer || isDelivery;
+      const custName = order.customer?.name || null;
+      const custPhone = order.deliveryPhone || order.customer?.phone || null;
+      const fullAddr = [order.deliveryAddress, order.deliveryPincode].filter(Boolean).join(', ');
+      if (!showCust) return '';
+      if (isDelivery) {
+        return `${custName ? `<br>Customer: ${esc(custName)}` : ''}${custPhone ? `<br>Phone: ${esc(custPhone)}` : ''}${fullAddr ? `<br>Address: ${esc(fullAddr)}` : ''}`;
+      }
+      return `${custName ? `<br>Guest: ${esc(custName)}${custPhone && showPhone ? ` · ${esc(custPhone)}` : ''}` : ''}${fullAddr ? `<br>Address: ${esc(fullAddr)}` : ''}`;
+    })()}
     </p>
     <hr class="rule">
     <table>
@@ -457,21 +456,18 @@ export function buildReceiptHtml({
         ? `<hr class="rule"><p class="center" style="font-weight:900;font-size:15px;margin:4px 0;letter-spacing:0.3px;">${esc(ps.label)}</p>`
         : '';
     })()}
-    ${
-      paymentRows.length > 0
-        ? `<hr class="rule"><table class="totals">${paymentRows.join('')}</table>`
-        : ''
+    ${paymentRows.length > 0
+      ? `<hr class="rule"><table class="totals">${paymentRows.join('')}</table>`
+      : ''
     }
     ${settlementRows}
-    ${
-      order.verifactu && !order.isProvisional
-        ? `<hr class="rule"><div class="vf"><strong>Factura simplificada ${esc(order.verifactu.invoiceNumber)}</strong><div>${esc(order.verifactu.heading)}</div>${qrSvg(order.verifactu.url, '35mm')}<div>${esc(order.verifactu.legend)}</div><strong>${esc(order.verifactu.short)}</strong></div>`
-        : ''
+    ${order.verifactu && !order.isProvisional
+      ? `<hr class="rule"><div class="vf"><strong>Factura simplificada ${esc(order.verifactu.invoiceNumber)}</strong><div>${esc(order.verifactu.heading)}</div>${qrSvg(order.verifactu.url, '35mm')}<div>${esc(order.verifactu.legend)}</div><strong>${esc(order.verifactu.short)}</strong></div>`
+      : ''
     }
-    ${
-      order.type === 'DELIVERY' && order.trackingUrl
-        ? `<hr class="rule"><div class="vf"><strong>Track your delivery</strong>${qrSvg(order.trackingUrl, '28mm')}<div>Scan to view live order status</div></div>`
-        : ''
+    ${order.type === 'DELIVERY' && order.trackingUrl
+      ? `<hr class="rule"><div class="vf"><strong>Track your delivery</strong>${qrSvg(order.trackingUrl, '28mm')}<div>Scan to view live order status</div></div>`
+      : ''
     }
     <hr class="rule">
     <p class="footer">${esc(footerNote)}</p>
@@ -584,12 +580,11 @@ function buildSheetInvoiceHtml({
           <td class="num">${money(rate)}</td>
           <td class="center"><strong>${qty}</strong></td>
           ${!isSmallSheet ? `<td class="num">${money(taxable)}</td>` : ''}
-          ${
-            isIndiaGst && !isSmallSheet
-              ? `<td class="center">${taxRate > 0 ? `${halfTaxRate}%` : '-'}</td>
+          ${isIndiaGst && !isSmallSheet
+          ? `<td class="center">${taxRate > 0 ? `${halfTaxRate}%` : '-'}</td>
                  <td class="center">${taxRate > 0 ? `${halfTaxRate}%` : '-'}</td>`
-              : ''
-          }
+          : ''
+        }
           <td class="num"><strong>${money(taxable)}</strong></td>
         </tr>`;
     })
@@ -864,12 +859,12 @@ function buildSheetInvoiceHtml({
           <tr><td class="meta-label">Order Type:</td><td class="meta-val">${esc(order.type.replace('_', ' '))}</td></tr>
           ${order.table ? `<tr><td class="meta-label">Table:</td><td class="meta-val">${esc(order.table.label)}</td></tr>` : ''}
           ${(() => {
-            if (order.type !== 'DELIVERY') return '';
-            const ps = formatPaymentStatusLines(order);
-            return ps
-              ? `<tr><td class="meta-label">Payment Status:</td><td class="meta-val"><strong>${esc(ps.label)}</strong></td></tr>`
-              : '';
-          })()}
+      if (order.type !== 'DELIVERY') return '';
+      const ps = formatPaymentStatusLines(order);
+      return ps
+        ? `<tr><td class="meta-label">Payment Status:</td><td class="meta-val"><strong>${esc(ps.label)}</strong></td></tr>`
+        : '';
+    })()}
           ${showPaymentDetails ? `<tr><td class="meta-label">Payment:</td><td class="meta-val">${esc(paymentModes)}</td></tr>` : ''}
         </table>
       </div>
@@ -901,12 +896,11 @@ function buildSheetInvoiceHtml({
           <th class="num" style="width: 70px;">Rate</th>
           <th class="center" style="width: 45px;">Qty</th>
           ${!isSmallSheet ? `<th class="num" style="width: 80px;">Taxable</th>` : ''}
-          ${
-            isIndiaGst && !isSmallSheet
-              ? `<th class="center" style="width: 48px;">CGST</th>
+          ${isIndiaGst && !isSmallSheet
+      ? `<th class="center" style="width: 48px;">CGST</th>
                  <th class="center" style="width: 48px;">SGST</th>`
-              : ''
-          }
+      : ''
+    }
           <th class="num" style="width: 85px;">Amount</th>
         </tr>
       </thead>
@@ -925,48 +919,43 @@ function buildSheetInvoiceHtml({
             <li>Subject to local jurisdiction. Computer generated invoice.</li>
           </ol>
         </div>
-        ${
-          order.verifactu && !order.isProvisional
-            ? `<div class="vf"><strong>Factura simplificada ${esc(order.verifactu.invoiceNumber)}</strong>${qrSvg(order.verifactu.url, '28mm')}</div>`
-            : ''
-        }
-        ${
-          order.type === 'DELIVERY' && order.trackingUrl
-            ? `<div class="vf"><strong>Track your delivery</strong>${qrSvg(order.trackingUrl, '24mm')}<div>Scan to view live order status</div></div>`
-            : ''
-        }
+        ${order.verifactu && !order.isProvisional
+      ? `<div class="vf"><strong>Factura simplificada ${esc(order.verifactu.invoiceNumber)}</strong>${qrSvg(order.verifactu.url, '28mm')}</div>`
+      : ''
+    }
+        ${order.type === 'DELIVERY' && order.trackingUrl
+      ? `<div class="vf"><strong>Track your delivery</strong>${qrSvg(order.trackingUrl, '24mm')}<div>Scan to view live order status</div></div>`
+      : ''
+    }
       </div>
 
       <div class="bottom-right">
         <table class="totals-table">
           <tr><td>Subtotal:</td><td class="num">${money(order.subtotal)}</td></tr>
-          ${
-            order.discountAmount > 0
-              ? `<tr><td>Discount ${order.discountPercent ? `(${order.discountPercent}%)` : ''}:</td><td class="num">- ${money(order.discountAmount)}</td></tr>`
-              : ''
-          }
-          ${
-            order.taxAmount > 0
-              ? isIndiaGst
-                ? `<tr><td>CGST (incl.):</td><td class="num">${money(order.taxAmount / 2)}</td></tr>
+          ${order.discountAmount > 0
+      ? `<tr><td>Discount ${order.discountPercent ? `(${order.discountPercent}%)` : ''}:</td><td class="num">- ${money(order.discountAmount)}</td></tr>`
+      : ''
+    }
+          ${order.taxAmount > 0
+      ? isIndiaGst
+        ? `<tr><td>CGST (incl.):</td><td class="num">${money(order.taxAmount / 2)}</td></tr>
                    <tr><td>SGST (incl.):</td><td class="num">${money(order.taxAmount / 2)}</td></tr>`
-                : `<tr><td>${esc(taxLabel)} (incl.):</td><td class="num">${money(order.taxAmount)}</td></tr>`
-              : ''
-          }
+        : `<tr><td>${esc(taxLabel)} (incl.):</td><td class="num">${money(order.taxAmount)}</td></tr>`
+      : ''
+    }
           ${order.tipAmount > 0 ? `<tr><td>Tip:</td><td class="num">${money(order.tipAmount)}</td></tr>` : ''}
           ${order.loyaltyDiscountAmount > 0 ? `<tr><td>Loyalty Discount:</td><td class="num">- ${money(order.loyaltyDiscountAmount)}</td></tr>` : ''}
           <tr class="grand-row">
             <td><span>${order.isProvisional ? 'TOTAL DUE' : 'GRAND TOTAL'}</span></td>
             <td class="num"><span>${money(order.totalAmount)}</span></td>
           </tr>
-          ${
-            showPaymentDetails &&
-            order.amountPaid !== undefined &&
-            order.balanceDue !== undefined
-              ? `<tr><td>Amount Paid:</td><td class="num">${money(order.amountPaid)}</td></tr>
+          ${showPaymentDetails &&
+      order.amountPaid !== undefined &&
+      order.balanceDue !== undefined
+      ? `<tr><td>Amount Paid:</td><td class="num">${money(order.amountPaid)}</td></tr>
                  <tr><td><strong>Balance Due:</strong></td><td class="num"><strong>${money(order.balanceDue)}</strong></td></tr>`
-              : ''
-          }
+      : ''
+    }
         </table>
 
         <div class="signatory-box">

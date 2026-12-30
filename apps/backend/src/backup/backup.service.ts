@@ -78,7 +78,7 @@ export class BackupService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
-  ) {}
+  ) { }
 
   private async getConfig(): Promise<EffectiveConfig | null> {
     const row = await this.prisma.backupConfig.findUnique({
@@ -184,9 +184,9 @@ export class BackupService {
     const nextScheduledAt =
       config && lastVerified?.verifiedAt
         ? new Date(
-            lastVerified.verifiedAt.getTime() +
-              config.intervalDays * 24 * 60 * 60 * 1000,
-          )
+          lastVerified.verifiedAt.getTime() +
+          config.intervalDays * 24 * 60 * 60 * 1000,
+        )
         : null;
 
     return {
@@ -323,7 +323,7 @@ export class BackupService {
     const due =
       !last?.verifiedAt ||
       Date.now() - last.verifiedAt.getTime() >=
-        config.intervalDays * 24 * 60 * 60 * 1000;
+      config.intervalDays * 24 * 60 * 60 * 1000;
     if (!due) return;
 
     this.logger.log(

@@ -37,7 +37,7 @@ export class MenuController {
   constructor(
     private readonly menuService: MenuService,
     private readonly branchAccess: BranchAccessService,
-  ) {}
+  ) { }
 
   // --- Categories ---------------------------------------------------------
 

@@ -20,7 +20,7 @@ export class AccountingService {
     private readonly prisma: PrismaService,
     private readonly time: BranchTimeService,
     @Optional() private readonly messaging?: MessagingService,
-  ) {}
+  ) { }
 
   // --- Expenses ------------------------------------------------------------
 
@@ -397,9 +397,9 @@ export class AccountingService {
 
     const closedByUser = closing?.closedById
       ? await this.prisma.user.findUnique({
-          where: { id: closing.closedById },
-          select: { name: true },
-        })
+        where: { id: closing.closedById },
+        select: { name: true },
+      })
       : null;
 
     const refundByMethod = new Map(
@@ -524,29 +524,29 @@ export class AccountingService {
       totalPaymentsNet,
       cashDrawer: closing
         ? {
-            isClosed: true,
-            openingFloat: round2(Number(closing.openingFloat)),
-            cashSales: round2(Number(closing.cashSales)),
-            cashExpenses: round2(Number(closing.cashExpenses)),
-            expectedCash: round2(Number(closing.expectedCash)),
-            countedCash: round2(Number(closing.countedCash)),
-            variance: round2(Number(closing.variance)),
-            note: closing.note,
-            closedByName: closedByUser?.name ?? null,
-            closedAt: closing.createdAt,
-          }
+          isClosed: true,
+          openingFloat: round2(Number(closing.openingFloat)),
+          cashSales: round2(Number(closing.cashSales)),
+          cashExpenses: round2(Number(closing.cashExpenses)),
+          expectedCash: round2(Number(closing.expectedCash)),
+          countedCash: round2(Number(closing.countedCash)),
+          variance: round2(Number(closing.variance)),
+          note: closing.note,
+          closedByName: closedByUser?.name ?? null,
+          closedAt: closing.createdAt,
+        }
         : {
-            isClosed: false,
-            openingFloat: preview.openingFloat,
-            cashSales: preview.cashSales,
-            cashExpenses: preview.cashExpenses,
-            expectedCash: preview.expectedCash,
-            countedCash: null,
-            variance: null,
-            note: null,
-            closedByName: null,
-            closedAt: null,
-          },
+          isClosed: false,
+          openingFloat: preview.openingFloat,
+          cashSales: preview.cashSales,
+          cashExpenses: preview.cashExpenses,
+          expectedCash: preview.expectedCash,
+          countedCash: null,
+          variance: null,
+          note: null,
+          closedByName: null,
+          closedAt: null,
+        },
       driverReconciliation: {
         drivers,
         totalDriverCash,
@@ -601,9 +601,9 @@ export class AccountingService {
       `  Expected Cash: ${fmt(z.cashDrawer.expectedCash)}`,
       ...(z.cashDrawer.isClosed && z.cashDrawer.countedCash !== null
         ? [
-            `  Counted Cash: ${fmt(z.cashDrawer.countedCash)}`,
-            `  Variance: ${fmt(z.cashDrawer.variance ?? 0)}`,
-          ]
+          `  Counted Cash: ${fmt(z.cashDrawer.countedCash)}`,
+          `  Variance: ${fmt(z.cashDrawer.variance ?? 0)}`,
+        ]
         : []),
       '',
       'DRIVER COD RECONCILIATION:',

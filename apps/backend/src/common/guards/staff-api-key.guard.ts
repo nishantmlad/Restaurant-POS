@@ -21,7 +21,7 @@ import type { AuthenticatedRequest } from '../types/authenticated-request';
 // strategy would be a much larger, riskier change for the same result.
 @Injectable()
 export class StaffApiKeyGuard implements CanActivate {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request: AuthenticatedRequest = context.switchToHttp().getRequest();

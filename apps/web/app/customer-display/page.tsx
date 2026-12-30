@@ -49,7 +49,7 @@ export default function CustomerDisplayPage() {
   const branchCtx = useOptionalBranch();
   const branchId =
     branchCtx?.branchId ??
-    (typeof window !== "undefined" ? localStorage.getItem("nodedr_branch_id") : null);
+    (typeof window !== "undefined" ? localStorage.getItem("vetron_branch_id") : null);
   const { data: settings } = useSettings(branchId);
   const restaurantName = settings?.restaurant?.name || "G nine";
   const rawLogo =
@@ -108,10 +108,10 @@ export default function CustomerDisplayPage() {
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {});
+      document.documentElement.requestFullscreen().catch(() => { });
       setIsFullscreen(true);
     } else {
-      document.exitFullscreen().catch(() => {});
+      document.exitFullscreen().catch(() => { });
       setIsFullscreen(false);
     }
   };
@@ -171,11 +171,10 @@ export default function CustomerDisplayPage() {
               e.stopPropagation();
               setSoundOn((v) => !v);
             }}
-            className={`flex items-center gap-1 rounded-xl border px-2 py-1.5 sm:px-3 text-[11px] sm:text-xs font-medium transition-colors whitespace-nowrap ${
-              soundOn
+            className={`flex items-center gap-1 rounded-xl border px-2 py-1.5 sm:px-3 text-[11px] sm:text-xs font-medium transition-colors whitespace-nowrap ${soundOn
                 ? "border-emerald-500/30 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"
                 : "border-border/80 bg-muted/50 text-muted-foreground hover:bg-muted"
-            }`}
+              }`}
             title="Click to toggle payment sound"
           >
             {soundOn ? (

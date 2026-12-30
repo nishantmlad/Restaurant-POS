@@ -33,7 +33,7 @@ import { IntegrationsService } from './integrations.service';
 @UseGuards(IntegrationApiKeyGuard)
 @Controller('v1/integrations')
 export class IntegrationsController {
-  constructor(private readonly integrations: IntegrationsService) {}
+  constructor(private readonly integrations: IntegrationsService) { }
 
   @RequireScope('locations:read')
   @Get('locations')

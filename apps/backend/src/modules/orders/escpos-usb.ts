@@ -1,5 +1,5 @@
 // Sends raw ESC/POS bytes (see escpos-receipt.ts) to a USB thermal receipt
-// printer. Ported from nodedr-pos's backend/src/lib/escposUsb.js — same two
+// printer. Ported from vetron-pos's backend/src/lib/escposUsb.js — same two
 // transports, same order, same reasoning (see that file's history for the
 // hardware lessons this encodes): kernel usblp character device first (the
 // same path a plain `echo "hi" > /dev/usb/lp0` uses, and the only path that
@@ -173,7 +173,7 @@ async function sendViaCharDevice(
       }
       return true;
     } finally {
-      await handle.close().catch(() => {});
+      await handle.close().catch(() => { });
     }
   }
   if (lastRealError) throw lastRealError;
@@ -194,7 +194,7 @@ export async function probeCharDevices(): Promise<string[]> {
     } catch {
       // node not backed by a printer
     } finally {
-      if (handle) await handle.close().catch(() => {});
+      if (handle) await handle.close().catch(() => { });
     }
   }
   return out;
