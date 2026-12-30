@@ -4,7 +4,7 @@ import {
   DEFAULT_ROLE_PERMISSIONS,
   PERMISSIONS,
   STAFF_ROLES,
-} from '@nodedr-restaurant/types';
+} from '@vetron-pos/types';
 
 // Deliberately not imported from src/modules/orders/pricing — the runtime
 // image only ships apps/backend/dist + prisma (see ARCHITECTURE.md /
@@ -46,7 +46,7 @@ async function main() {
     update: {},
     create: {
       id: 'demo-restaurant',
-      name: 'Nodedr Bistro (Demo)',
+      name: 'Vetron POS (Demo)',
       currency: 'INR',
     },
   });
@@ -243,62 +243,62 @@ async function main() {
     isVeg: boolean;
     modifierGroupId?: string;
   }[] = [
-    {
-      id: 'demo-item-paneer-tikka',
-      name: 'Paneer Tikka',
-      categoryId: starters.id,
-      stationId: mainKitchen.id,
-      price: 280,
-      taxRatePercent: 5,
-      isVeg: true,
-    },
-    {
-      id: 'demo-item-chicken-65',
-      name: 'Chicken 65',
-      categoryId: starters.id,
-      stationId: mainKitchen.id,
-      price: 320,
-      taxRatePercent: 5,
-      isVeg: false,
-    },
-    {
-      id: 'demo-item-margherita',
-      name: 'Margherita Pizza',
-      categoryId: mains.id,
-      stationId: mainKitchen.id,
-      price: 420,
-      taxRatePercent: 5,
-      isVeg: true,
-      modifierGroupId: crustGroup.id,
-    },
-    {
-      id: 'demo-item-butter-chicken',
-      name: 'Butter Chicken',
-      categoryId: mains.id,
-      stationId: mainKitchen.id,
-      price: 480,
-      taxRatePercent: 5,
-      isVeg: false,
-    },
-    {
-      id: 'demo-item-mojito',
-      name: 'Virgin Mojito',
-      categoryId: drinks.id,
-      stationId: bar.id,
-      price: 220,
-      taxRatePercent: 18,
-      isVeg: true,
-    },
-    {
-      id: 'demo-item-cola',
-      name: 'Coca-Cola',
-      categoryId: drinks.id,
-      stationId: bar.id,
-      price: 90,
-      taxRatePercent: 18,
-      isVeg: true,
-    },
-  ];
+      {
+        id: 'demo-item-paneer-tikka',
+        name: 'Paneer Tikka',
+        categoryId: starters.id,
+        stationId: mainKitchen.id,
+        price: 280,
+        taxRatePercent: 5,
+        isVeg: true,
+      },
+      {
+        id: 'demo-item-chicken-65',
+        name: 'Chicken 65',
+        categoryId: starters.id,
+        stationId: mainKitchen.id,
+        price: 320,
+        taxRatePercent: 5,
+        isVeg: false,
+      },
+      {
+        id: 'demo-item-margherita',
+        name: 'Margherita Pizza',
+        categoryId: mains.id,
+        stationId: mainKitchen.id,
+        price: 420,
+        taxRatePercent: 5,
+        isVeg: true,
+        modifierGroupId: crustGroup.id,
+      },
+      {
+        id: 'demo-item-butter-chicken',
+        name: 'Butter Chicken',
+        categoryId: mains.id,
+        stationId: mainKitchen.id,
+        price: 480,
+        taxRatePercent: 5,
+        isVeg: false,
+      },
+      {
+        id: 'demo-item-mojito',
+        name: 'Virgin Mojito',
+        categoryId: drinks.id,
+        stationId: bar.id,
+        price: 220,
+        taxRatePercent: 18,
+        isVeg: true,
+      },
+      {
+        id: 'demo-item-cola',
+        name: 'Coca-Cola',
+        categoryId: drinks.id,
+        stationId: bar.id,
+        price: 90,
+        taxRatePercent: 18,
+        isVeg: true,
+      },
+    ];
 
   for (const item of demoItems) {
     await prisma.menuItem.upsert({
@@ -315,10 +315,10 @@ async function main() {
         isVeg: item.isVeg,
         ...(item.modifierGroupId
           ? {
-              modifierGroups: {
-                create: [{ modifierGroupId: item.modifierGroupId }],
-              },
-            }
+            modifierGroups: {
+              create: [{ modifierGroupId: item.modifierGroupId }],
+            },
+          }
           : {}),
       },
     });
@@ -333,29 +333,29 @@ async function main() {
     paid: boolean;
     lines: { itemId: string; quantity: number }[];
   }[] = [
-    {
-      // Phoned in, sent to the kitchen, still waiting for pickup — shows up
-      // live on the Kitchen Display with no table attached.
-      id: 'demo-order-takeaway-1',
-      orderNumber: 'TA-DEMO-0001',
-      paid: false,
-      lines: [
-        { itemId: 'demo-item-chicken-65', quantity: 1 },
-        { itemId: 'demo-item-cola', quantity: 2 },
-      ],
-    },
-    {
-      // Already picked up and paid — shows takeaway flowing all the way
-      // through checkout, not just the kitchen side.
-      id: 'demo-order-takeaway-2',
-      orderNumber: 'TA-DEMO-0002',
-      paid: true,
-      lines: [
-        { itemId: 'demo-item-butter-chicken', quantity: 1 },
-        { itemId: 'demo-item-cola', quantity: 1 },
-      ],
-    },
-  ];
+      {
+        // Phoned in, sent to the kitchen, still waiting for pickup — shows up
+        // live on the Kitchen Display with no table attached.
+        id: 'demo-order-takeaway-1',
+        orderNumber: 'TA-DEMO-0001',
+        paid: false,
+        lines: [
+          { itemId: 'demo-item-chicken-65', quantity: 1 },
+          { itemId: 'demo-item-cola', quantity: 2 },
+        ],
+      },
+      {
+        // Already picked up and paid — shows takeaway flowing all the way
+        // through checkout, not just the kitchen side.
+        id: 'demo-order-takeaway-2',
+        orderNumber: 'TA-DEMO-0002',
+        paid: true,
+        lines: [
+          { itemId: 'demo-item-butter-chicken', quantity: 1 },
+          { itemId: 'demo-item-cola', quantity: 1 },
+        ],
+      },
+    ];
 
   for (const demoOrder of demoOrders) {
     const lines = demoOrder.lines.map((line) => {
@@ -426,10 +426,10 @@ async function main() {
           status: itemStatus,
           ...(demoOrder.paid
             ? {
-                acceptedAt: new Date(),
-                readyAt: new Date(),
-                servedAt: new Date(),
-              }
+              acceptedAt: new Date(),
+              readyAt: new Date(),
+              servedAt: new Date(),
+            }
             : {}),
         },
       });

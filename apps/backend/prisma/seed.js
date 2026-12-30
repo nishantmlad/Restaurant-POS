@@ -1,22 +1,22 @@
 "use strict";
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function (o, m, k, k2) {
     if (k2 === undefined) k2 = k;
     var desc = Object.getOwnPropertyDescriptor(m, k);
     if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
+        desc = { enumerable: true, get: function () { return m[k]; } };
     }
     Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
+}) : (function (o, m, k, k2) {
     if (k2 === undefined) k2 = k;
     o[k2] = m[k];
 }));
-var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function (o, v) {
     Object.defineProperty(o, "default", { enumerable: true, value: v });
-}) : function(o, v) {
+}) : function (o, v) {
     o["default"] = v;
 });
 var __importStar = (this && this.__importStar) || (function () {
-    var ownKeys = function(o) {
+    var ownKeys = function (o) {
         ownKeys = Object.getOwnPropertyNames || function (o) {
             var ar = [];
             for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
@@ -35,7 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 const client_1 = require("@prisma/client");
 const bcrypt = __importStar(require("bcrypt"));
-const types_1 = require("@nodedr-restaurant/types");
+const types_1 = require("@vetron-pos/types");
 function round2(value) {
     return Math.round((value + Number.EPSILON) * 100) / 100;
 }
@@ -63,7 +63,7 @@ async function main() {
         update: {},
         create: {
             id: 'demo-restaurant',
-            name: 'Nodedr Bistro (Demo)',
+            name: 'Vetron POS (Demo)',
             currency: 'INR',
         },
     });
@@ -99,9 +99,9 @@ async function main() {
                 .map((key) => permissionByKey.get(key))
                 .filter((p) => Boolean(p))
                 .map((permission) => ({
-                roleId: role.id,
-                permissionId: permission.id,
-            })),
+                    roleId: role.id,
+                    permissionId: permission.id,
+                })),
         });
     }
     console.log('Creating demo owner user (login: owner@demo.local / password: Password123!)...');
@@ -426,10 +426,10 @@ async function main() {
 }
 main()
     .catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
-})
+        console.error(error);
+        process.exitCode = 1;
+    })
     .finally(async () => {
-    await prisma.$disconnect();
-});
+        await prisma.$disconnect();
+    });
 //# sourceMappingURL=seed.js.map
