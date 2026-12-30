@@ -18,6 +18,7 @@ export function PrinterDiagnosticsCard() {
   const { data, isLoading, isFetching, refetch } = usePrinterDiagnostics(branchId);
   const { data: settings } = useSettings(branchId);
   const updateBranch = useUpdateBranchSettings(branchId);
+  const [selectedBtPrinter, setSelectedBtPrinter] = useState<string | null>(null);
   const testPrint = usePrintTestSlip(branchId);
   const testKot = usePrintTestSlip(branchId, "kot");
   const { note, clear: clearNote, toast } = useNoteToast();
@@ -193,7 +194,7 @@ export function PrinterDiagnosticsCard() {
                     }
                     className="h-8 text-xs font-mono max-w-[140px]"
                   />
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 flex-wrap">
                     {["Auto", "COM7", "COM6", "COM5", "COM8"].map((p) => (
                       <Button
                         key={p}
@@ -211,8 +212,38 @@ export function PrinterDiagnosticsCard() {
                         {p}
                       </Button>
                     ))}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 text-[11px] px-2.5"
+                      onClick={async () => {
+                        const bt = (navigator as unknown as { bluetooth?: { requestDevice: (opts: { acceptAllDevices: boolean }) => Promise<{ id: string; name?: string }> } }).bluetooth;
+                        if (!bt) {
+                          setNote({ tone: "warn", text: "Web Bluetooth is not supported in this browser. Use Chrome or Edge on HTTPS." });
+                          return;
+                        }
+                        try {
+                          const device = await bt.requestDevice({ acceptAllDevices: true });
+                          const label = device.name || device.id;
+                          setSelectedBtPrinter(label);
+                          setNote({ tone: "ok", text: `Selected Bluetooth printer: ${label}` });
+                        } catch (err) {
+                          if ((err as { name?: string })?.name !== "NotFoundError") {
+                            setNote({ tone: "warn", text: "Could not open Bluetooth device list." });
+                          }
+                        }
+                      }}
+                    >
+                      Select Printer
+                    </Button>
                   </div>
                 </div>
+                {selectedBtPrinter && (
+                  <p className="text-[11px] text-emerald-600 font-medium">
+                    Bluetooth printer selected: {selectedBtPrinter}
+                  </p>
+                )}
               </div>
             )}
             {branch.printerConnection === "USB" && !branch.printerHost && (
