@@ -9,7 +9,7 @@
 ## 1. Executive Summary
 
 Vetron POS demonstrates strong foundational security engineering in several areas:
-- **Authentication & Sessions:** `bcrypt` (cost 12) for passwords and PINs, `httpOnly` + `sameSite: 'lax'` session cookies (`nodedr_session`), TOTP 2FA with recovery codes, and `@Throttle` rate limiting on `register` (5/min), `login` (5/min), and `pin-login`.
+- **Authentication & Sessions:** `bcrypt` (cost 12) for passwords and PINs, `httpOnly` + `sameSite: 'lax'` session cookies (`vetron_session`), TOTP 2FA with recovery codes, and `@Throttle` rate limiting on `register` (5/min), `login` (5/min), and `pin-login`.
 - **JWT Secret Hardening:** `resolveJwtSecret()` in `apps/backend/src/main.ts` rejects known placeholder secrets and short secrets (`< 32` chars).
 - **SSRF & Upload Protections:** `net-guard.ts` blocks private/loopback webhook targets, and `image-upload.config.ts` validates magic-byte signatures on disk (`assertValidImageSignature`).
 - **Production Surface:** Swagger (`/api/docs`) is disabled when `NODE_ENV === 'production'` unless `ENABLE_SWAGGER=true`.
@@ -23,7 +23,7 @@ However, the audit identified **1 CRITICAL**, **2 HIGH**, **3 MEDIUM**, and **2 
 - **Frontend:** Next.js 16 (App Router, React 19, TanStack Query, Tailwind CSS) in `apps/web`.
 - **Backend:** NestJS REST API (`/api/v1/*`) with Prisma ORM + PostgreSQL in `apps/backend`.
 - **Shared Contracts:** Zod validation schemas in `packages/types`.
-- **Auth & RBAC:** JWT cookie (`nodedr_session`) + `JwtAuthGuard`, `PermissionsGuard`, `BranchAccessService`, `SyncKeyGuard`, and `IntegrationApiKeyGuard`.
+- **Auth & RBAC:** JWT cookie (`vetron_session`) + `JwtAuthGuard`, `PermissionsGuard`, `BranchAccessService`, `SyncKeyGuard`, and `IntegrationApiKeyGuard`.
 
 ---
 

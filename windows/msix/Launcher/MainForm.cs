@@ -2,7 +2,7 @@ using System.Diagnostics;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-namespace OrderRestro.Launcher;
+namespace VetronPOS.Launcher;
 
 internal sealed class MainForm : Form
 {
@@ -24,7 +24,7 @@ internal sealed class MainForm : Form
 
     public MainForm(EventWaitHandle activateEvent)
     {
-        Text = "Nodedr OrderRestro";
+        Text = "Vetron POS";
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(1360, 860);
         MinimumSize = new Size(900, 600);
@@ -178,7 +178,7 @@ internal sealed class MainForm : Form
             ShowFatalError(
                 "The Microsoft Edge WebView2 Runtime is required but isn't installed on this PC.\n\n" +
                 "Install it from https://go.microsoft.com/fwlink/p/?LinkId=2124703 (Evergreen " +
-                "Bootstrapper), then reopen Nodedr OrderRestro.");
+                "Bootstrapper), then reopen Vetron POS.");
             return;
         }
         catch (Exception ex)
@@ -237,8 +237,8 @@ internal sealed class MainForm : Form
         };
         _supervisor.Faulted += message =>
         {
-            if (InvokeRequired) { BeginInvoke((Action)(() => _tray?.ShowBalloon("Nodedr OrderRestro", message))); return; }
-            _tray?.ShowBalloon("Nodedr OrderRestro", message);
+            if (InvokeRequired) { BeginInvoke((Action)(() => _tray?.ShowBalloon("Vetron POS", message))); return; }
+            _tray?.ShowBalloon("Vetron POS", message);
         };
 
         ShowStatus("Starting server…");
@@ -388,9 +388,9 @@ internal sealed class MainForm : Form
         {
             MessageBox.Show(
                 this,
-                "Local data removed. Windows Settings will now open — find \"Nodedr OrderRestro\" " +
+                "Local data removed. Windows Settings will now open — find \"Vetron POS\" " +
                 "and click Uninstall to finish removing the app.",
-                "Nodedr OrderRestro",
+                "Vetron POS",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
         }
@@ -399,9 +399,9 @@ internal sealed class MainForm : Form
             MessageBox.Show(
                 this,
                 $"The server was stopped, but some files could not be deleted automatically:\n\n{deleteError}\n\n" +
-                $"You can safely delete this folder by hand once OrderRestro is closed: {dataDir}\n\n" +
+                $"You can safely delete this folder by hand once Vetron POS is closed: {dataDir}\n\n" +
                 "Windows Settings will now open so you can uninstall the app.",
-                "Nodedr OrderRestro",
+                "Vetron POS",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Warning);
         }
@@ -430,7 +430,7 @@ internal sealed class MainForm : Form
             e.Cancel = true;
             Hide();
             _tray?.ShowBalloon(
-                "Nodedr OrderRestro",
+                "Vetron POS",
                 "Still running in the background so other devices stay connected. Use the tray icon to reopen or fully stop it.",
                 ToolTipIcon.Info);
         }

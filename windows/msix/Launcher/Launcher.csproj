@@ -55,9 +55,9 @@
     <SelfContained>true</SelfContained>
 
     <Version>1.0.5.0</Version>
-    <Product>Nodedr OrderRestro</Product>
-    <Company>Nodedr Infotech Private Limited</Company>
-    <Copyright>Copyright © Nodedr Infotech Private Limited</Copyright>
+    <Product>Vetron POS</Product>
+    <Company>Vetron IT Services</Company>
+    <Copyright>Copyright © Vetron IT Services</Copyright>
   </PropertyGroup>
 
   <ItemGroup>

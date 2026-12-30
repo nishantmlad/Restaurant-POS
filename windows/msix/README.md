@@ -99,7 +99,7 @@ tile) is really launching a **second** process against an already-running
 first one.
 
 `Program.cs` guards against this with a named per-user `Mutex`
-(`Local\NodedrOrderRestro_SingleInstance_...`): a second launch never
+(`Local\VetronPOS_SingleInstance_...`): a second launch never
 reaches `ServerSupervisor.StartAsync` at all — it signals the first
 instance (a named `EventWaitHandle`) to come to the foreground, then exits
 immediately. Without this guard, the second process's own

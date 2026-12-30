@@ -1,4 +1,4 @@
-// NodeDR OrderRestro updater — a tiny sidecar that moves the app's containers to a
+// Vetron POS updater — a tiny sidecar that moves the app's containers to a
 // specific published version. Needed because a container can't replace itself,
 // and because CasaOS pins every image to an exact version (no :latest), so
 // "pull the same tag again" (Watchtower) would never find anything new.
@@ -17,7 +17,7 @@ const crypto = require('node:crypto');
 
 const SOCKET = process.env.DOCKER_SOCKET || '/var/run/docker.sock';
 const TOKEN = process.env.UPDATER_TOKEN || '';
-const TARGETS = (process.env.TARGET_CONTAINERS || 'nodedr-restaurant-backend,nodedr-restaurant-web').split(',').map((s) => s.trim()).filter(Boolean);
+const TARGETS = (process.env.TARGET_CONTAINERS || 'vetron-pos-backend,vetron-pos-web').split(',').map((s) => s.trim()).filter(Boolean);
 const PORT = Number(process.env.PORT || 8080);
 const VERSION_RE = /^\d+\.\d+\.\d+$/;
 
@@ -33,7 +33,7 @@ function docker(method, path, body) {
         const text = Buffer.concat(chunks).toString();
         if (res.statusCode >= 400) {
           let msg = text;
-          try { msg = JSON.parse(text).message || text; } catch {}
+          try { msg = JSON.parse(text).message || text; } catch { }
           return reject(new Error(`docker ${method} ${path.split('?')[0]} -> ${res.statusCode}: ${msg}`));
         }
         resolve(text);
@@ -48,7 +48,7 @@ const json = async (m, p, b) => { const t = await docker(m, p, b); return t ? JS
 const enc = encodeURIComponent;
 
 function splitImage(ref) {
-  // "ghcr.io/raktim94/nodedr-restaurant-pos-backend:1.4.0" -> repo + tag (a registry port
+  // "ghcr.io/nishantmlad/vetron-pos-backend:1.4.0" -> repo + tag (a registry port
   // colon is before the last slash, so only a colon after it is a tag).
   const slash = ref.lastIndexOf('/');
   const colon = ref.indexOf(':', slash + 1);
@@ -86,7 +86,7 @@ function createBody(info, image, imageEnv = []) {
 async function replace(name, newImage) {
   const info = await json('GET', `/containers/${enc(name)}/json`);
   const oldName = `${name}-old`;
-  await docker('DELETE', `/containers/${enc(oldName)}?force=true`).catch(() => {}); // leftover from a failed run
+  await docker('DELETE', `/containers/${enc(oldName)}?force=true`).catch(() => { }); // leftover from a failed run
   await docker('POST', `/containers/${enc(name)}/stop?t=20`);
   await docker('POST', `/containers/${enc(name)}/rename?name=${enc(oldName)}`);
   try {
@@ -99,12 +99,12 @@ async function replace(name, newImage) {
     await docker('POST', `/containers/${enc(created.Id)}/start`);
   } catch (err) {
     // Roll back: drop whatever was created, restore and restart the old one.
-    await docker('DELETE', `/containers/${enc(name)}?force=true`).catch(() => {});
+    await docker('DELETE', `/containers/${enc(name)}?force=true`).catch(() => { });
     await docker('POST', `/containers/${enc(oldName)}/rename?name=${enc(name)}`);
-    if (info.State.Running) await docker('POST', `/containers/${enc(name)}/start`).catch(() => {});
+    if (info.State.Running) await docker('POST', `/containers/${enc(name)}/start`).catch(() => { });
     throw err;
   }
-  await docker('DELETE', `/containers/${enc(oldName)}`).catch(() => {});
+  await docker('DELETE', `/containers/${enc(oldName)}`).catch(() => { });
 }
 
 async function run(version) {
@@ -127,7 +127,7 @@ async function run(version) {
     }
     Object.assign(status, { state: 'done', step: null });
     // Best-effort cleanup of the superseded images so disks don't fill up.
-    for (const p of done) await docker('DELETE', `/images/${enc(`${p.repo}:${p.from}`)}`).catch(() => {});
+    for (const p of done) await docker('DELETE', `/images/${enc(`${p.repo}:${p.from}`)}`).catch(() => { });
   } catch (err) {
     console.error('update failed:', err.message);
     Object.assign(status, { state: 'error', error: err.message, step: null });
@@ -148,7 +148,7 @@ const server = http.createServer((req, res) => {
     let raw = '';
     req.on('data', (c) => { raw += c; if (raw.length > 4096) req.destroy(); });
     req.on('end', () => {
-      let version; try { version = JSON.parse(raw).version; } catch {}
+      let version; try { version = JSON.parse(raw).version; } catch { }
       if (!VERSION_RE.test(String(version))) return send(400, { error: 'version must look like 1.2.3' });
       if (status.state === 'pulling' || status.state === 'restarting') return send(409, { error: 'update already running' });
       run(version); // runs on after this response; the app restarts underneath it
