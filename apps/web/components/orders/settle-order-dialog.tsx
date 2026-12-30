@@ -24,7 +24,7 @@ import { buildUpiUri } from "@/lib/upi";
 import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import type { PaymentMethodDto } from "@nodedr-restaurant/types";
+import type { PaymentMethodDto } from "@vetron-pos/types";
 
 interface SettleOrderDialogProps {
   open: boolean;

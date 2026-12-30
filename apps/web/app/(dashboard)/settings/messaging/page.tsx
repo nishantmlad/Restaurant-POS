@@ -1,6 +1,6 @@
 "use client";
 
-import type { EmailProvider, SmsProvider, WhatsAppProvider } from "@nodedr-restaurant/types";
+import type { EmailProvider, SmsProvider, WhatsAppProvider } from "@vetron-pos/types";
 import { ExternalLink, Loader2, Mail, MessageCircle, MessageSquare, RefreshCw, Send, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";

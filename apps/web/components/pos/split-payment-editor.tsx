@@ -1,6 +1,6 @@
 "use client";
 
-import type { PaymentMethodDto } from "@nodedr-restaurant/types";
+import type { PaymentMethodDto } from "@vetron-pos/types";
 import { Plus, Trash2 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { Button } from "@/components/ui/button";

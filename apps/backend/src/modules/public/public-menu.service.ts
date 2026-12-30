@@ -5,7 +5,7 @@ import {
   resolveDeliveryTrackingStage,
   type CartItemDto,
   type KotStatusDto,
-} from '@nodedr-restaurant/types';
+} from '@vetron-pos/types';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { MessagingService } from '../messaging/messaging.service';
 import { PrismaService } from '../../prisma/prisma.service';

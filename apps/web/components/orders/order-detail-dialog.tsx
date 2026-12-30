@@ -1,6 +1,6 @@
 "use client";
 
-import { resolveDeliveryTrackingStage } from "@nodedr-restaurant/types";
+import { resolveDeliveryTrackingStage } from "@vetron-pos/types";
 import { Check, CheckCircle2, Copy, ExternalLink, MessageCircle, Pencil, Phone, Printer, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";

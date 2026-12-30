@@ -18,7 +18,7 @@ import {
   type KotTemplateDto,
   type TaxMode,
   type TaxRegime,
-} from '@nodedr-restaurant/types';
+} from '@vetron-pos/types';
 import {
   CMD,
   EscposWriter,

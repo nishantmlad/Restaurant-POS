@@ -1,5 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
-import { resolveDeliveryTrackingStage } from '@nodedr-restaurant/types';
+import { resolveDeliveryTrackingStage } from '@vetron-pos/types';
 import { PublicMenuService } from './public-menu.service';
 
 describe('Delivery order tracking stages & public lookup', () => {

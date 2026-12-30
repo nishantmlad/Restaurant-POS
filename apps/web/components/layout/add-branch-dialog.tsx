@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Plus, Store } from "lucide-react";
-import { createBranchSchema, type CreateBranchDto } from "@nodedr-restaurant/types";
+import { createBranchSchema, type CreateBranchDto } from "@vetron-pos/types";
 import { zodResolver } from "@/lib/zod-resolver";
 import { api, ApiError } from "@/lib/api";
 import { useBranch } from "@/hooks/use-branch";

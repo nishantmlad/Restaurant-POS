@@ -13,7 +13,7 @@ import type {
   MessagingStatus,
   SmsProvider,
   WhatsAppProvider,
-} from '@nodedr-restaurant/types';
+} from '@vetron-pos/types';
 import {
   createTestAccount,
   createTransport,

@@ -6,7 +6,7 @@
 // tax noise — different enough from a receipt that a shared template with
 // conditionals would be harder to read than two small, honest ones.
 
-import { formatTokenNumber, type KotTemplateDto } from '@nodedr-restaurant/types';
+import { formatTokenNumber, type KotTemplateDto } from '@vetron-pos/types';
 
 function esc(value: string | number | null | undefined): string {
   return String(value ?? '').replace(

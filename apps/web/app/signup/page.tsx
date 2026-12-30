@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@/lib/zod-resolver";
-import { registerSchema, type RegisterDto } from "@nodedr-restaurant/types";
+import { registerSchema, type RegisterDto } from "@vetron-pos/types";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

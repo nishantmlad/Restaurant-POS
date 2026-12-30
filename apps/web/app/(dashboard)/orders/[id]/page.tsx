@@ -1,6 +1,6 @@
 "use client";
 
-import { formatTokenLabel, resolveDeliveryTrackingStage } from "@nodedr-restaurant/types";
+import { formatTokenLabel, resolveDeliveryTrackingStage } from "@vetron-pos/types";
 import {
   ArrowLeft,
   Bike,

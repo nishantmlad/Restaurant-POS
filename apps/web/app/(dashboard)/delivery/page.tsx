@@ -1,6 +1,6 @@
 "use client";
 
-import { resolveDeliveryTrackingStage } from "@nodedr-restaurant/types";
+import { resolveDeliveryTrackingStage } from "@vetron-pos/types";
 import {
   Banknote,
   CheckCircle2,

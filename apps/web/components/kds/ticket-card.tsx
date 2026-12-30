@@ -1,6 +1,6 @@
 "use client";
 
-import { formatTokenLabel } from "@nodedr-restaurant/types";
+import { formatTokenLabel } from "@vetron-pos/types";
 import { ApiError } from "@/lib/api";
 import { openKdsTicketPrint } from "@/lib/print";
 import { BellRing, Flame, Globe, Printer, Star, Timer, X } from "lucide-react";

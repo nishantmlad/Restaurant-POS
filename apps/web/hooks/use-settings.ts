@@ -13,7 +13,7 @@ import type {
   TaxRegime,
   TestMessagingDto,
   UpdateBranchDto,
-} from "@nodedr-restaurant/types";
+} from "@vetron-pos/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useOptionalBranch } from "@/hooks/use-branch";
 import { api } from "@/lib/api";

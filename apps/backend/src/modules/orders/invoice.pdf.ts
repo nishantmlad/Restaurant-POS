@@ -5,7 +5,7 @@ import {
   TAX_REGIME_PRESETS,
   type TaxMode,
   type TaxRegime,
-} from '@nodedr-restaurant/types';
+} from '@vetron-pos/types';
 import { formatPaymentStatusLines } from './escpos-receipt';
 
 export interface InvoicePdfInput {

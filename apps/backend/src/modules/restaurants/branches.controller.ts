@@ -16,7 +16,7 @@ import {
   type CreateBranchDto,
   type SessionUser,
   type UpdateBranchDto,
-} from '@nodedr-restaurant/types';
+} from '@vetron-pos/types';
 import { Auth } from '../../common/decorators/auth.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';

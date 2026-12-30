@@ -1,6 +1,6 @@
 "use client";
 
-import type { DeliveryTrackingStage } from "@nodedr-restaurant/types";
+import type { DeliveryTrackingStage } from "@vetron-pos/types";
 import { Bike, Check, ChefHat, Clock, Home, PackageCheck, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 

@@ -13,7 +13,7 @@ import type {
   SupplierDto,
   RecipeLineDto,
   MenuItemTrackingDto,
-} from '@nodedr-restaurant/types';
+} from '@vetron-pos/types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { round2 } from '../../common/money';
 import { NotificationsService } from '../../notifications/notifications.service';

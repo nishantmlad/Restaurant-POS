@@ -1,6 +1,6 @@
 "use client";
 
-import type { SessionUser } from "@nodedr-restaurant/types";
+import type { SessionUser } from "@vetron-pos/types";
 import { ArrowLeft, ArrowRight, CheckCircle2, Lock, Menu, Send, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";

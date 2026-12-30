@@ -1,6 +1,6 @@
 "use client";
 
-import { formatTokenNumber } from "@nodedr-restaurant/types";
+import { formatTokenNumber } from "@vetron-pos/types";
 import { ArrowLeft, CheckCircle2, PartyPopper, Printer, QrCode, RefreshCw, Sparkles, Store, WifiOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n/context";

@@ -11,7 +11,7 @@ import type {
   DeliveryZoneDto,
   DeliveryZoneUpdateDto,
   SessionUser,
-} from '@nodedr-restaurant/types';
+} from '@vetron-pos/types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { RealtimeGateway } from '../../realtime/realtime.gateway';

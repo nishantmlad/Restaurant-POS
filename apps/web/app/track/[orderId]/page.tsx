@@ -1,6 +1,6 @@
 "use client";
 
-import { formatTokenLabel, type DeliveryTrackingStage } from "@nodedr-restaurant/types";
+import { formatTokenLabel, type DeliveryTrackingStage } from "@vetron-pos/types";
 import { ArrowLeft, Bike, Clock, Headphones, Phone, RefreshCw, Store } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";

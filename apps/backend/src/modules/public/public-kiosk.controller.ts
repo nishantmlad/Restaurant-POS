@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, Post, Res, UsePipes } from '@nestjs/commo
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
-import { kioskOrderSchema, type KioskOrderDto } from '@nodedr-restaurant/types';
+import { kioskOrderSchema, type KioskOrderDto } from '@vetron-pos/types';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { PublicKioskService } from './public-kiosk.service';
 

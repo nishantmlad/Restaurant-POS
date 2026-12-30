@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { resolveTaxLabel, type KioskOrderDto } from '@nodedr-restaurant/types';
+import { resolveTaxLabel, type KioskOrderDto } from '@vetron-pos/types';
 import { Prisma } from '@prisma/client';
 import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';

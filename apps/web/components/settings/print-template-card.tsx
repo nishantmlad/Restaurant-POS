@@ -33,7 +33,7 @@ import {
   PAGE_ORIENTATIONS,
   PAGE_SIZES,
   PRINTER_TYPES,
-} from "@nodedr-restaurant/types";
+} from "@vetron-pos/types";
 import { cn } from "@/lib/utils";
 
 const DEFAULT_BILL_TEMPLATE: BillTemplateDto = {

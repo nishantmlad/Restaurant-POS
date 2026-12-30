@@ -1,6 +1,6 @@
 "use client";
 
-import { formatTokenLabel } from "@nodedr-restaurant/types";
+import { formatTokenLabel } from "@vetron-pos/types";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -28,7 +28,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { kitchenProgress } from "@nodedr-restaurant/types";
+import { kitchenProgress } from "@vetron-pos/types";
 import { useMemo, useState } from "react";
 import { ScanOrderInput } from "@/components/orders/scan-order-input";
 import { DeleteOrdersDialog } from "@/components/orders/delete-orders-dialog";
