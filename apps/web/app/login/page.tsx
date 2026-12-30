@@ -130,10 +130,7 @@ export default function LoginPage() {
   };
 
   const currentStep = workflowSteps.find((s) => s.id === activeStep)!;
-  const brandName =
-    branding?.name === "Nodedr Bistro (Demo)"
-      ? "Vetron POS (Demo)"
-      : (branding?.name ?? "Vetron POS");
+  const brandName = "Vetron POS";
 
   return (
     <main className="flex min-h-screen w-full flex-col bg-card lg:flex-row">
