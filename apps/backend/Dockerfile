@@ -29,8 +29,8 @@ FROM deps AS builder
 COPY packages/types packages/types
 COPY apps/backend apps/backend
 RUN pnpm --filter @vetron-pos/types build
-RUN pnpm --filter @vetron-pos/backend exec prisma generate
-RUN pnpm --filter @vetron-pos/backend build
+RUN pnpm --filter @vetron-restaurant/backend exec prisma generate
+RUN pnpm --filter @vetron-restaurant/backend build
 
 # Docker CLI (optional in-container "update & restart" against mounted
 # docker.sock — see src/system/update.service.ts). Pulled from the official
