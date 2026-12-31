@@ -60,18 +60,7 @@ export function MarketingFooter() {
         <div className="grid gap-8 lg:grid-cols-[1.8fr_repeat(3,1fr)]">
           <div className="space-y-4">
             <Link href="/" className="inline-flex items-center gap-2.5">
-              {branding?.logoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element -- uploaded branding asset
-                <img
-                  src={branding.logoUrl}
-                  alt={branding.name ?? "Vetron POS"}
-                  className="h-8 w-8 rounded-lg object-contain"
-                />
-              ) : isLoading ? (
-                <span className="h-8 w-8 rounded-lg bg-white/10" aria-hidden />
-              ) : (
-                <Logo size={30} />
-              )}
+              <Logo size={30} />
               <span className="text-base font-bold tracking-tight text-white">
                 Vetron POS
               </span>

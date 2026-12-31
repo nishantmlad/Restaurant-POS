@@ -49,18 +49,7 @@ export function MarketingNav({ isSetup = false }: { isSetup?: boolean }) {
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <Link href="/" className="group flex items-center gap-2.5">
-          {branding?.logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element -- uploaded branding asset
-            <img
-              src={branding.logoUrl}
-              alt={branding.name ?? "Vetron POS"}
-              className="h-8 w-8 rounded-lg object-contain transition-transform duration-200 group-hover:scale-105"
-            />
-          ) : isLoading ? (
-            <span className="h-8 w-8 rounded-lg bg-white/10" aria-hidden />
-          ) : (
-            <Logo size={30} />
-          )}
+          <Logo size={30} />
           <div className="flex items-center gap-2">
             <span className="text-[15px] font-bold tracking-tight text-white">
               Vetron POS

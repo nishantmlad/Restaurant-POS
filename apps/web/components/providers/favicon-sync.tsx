@@ -20,6 +20,12 @@ export function FaviconSync() {
   const { data } = usePublicBranding();
 
   useEffect(() => {
+    if (typeof window !== "undefined" && window.location.pathname === "/") {
+      upsertIconLink("icon", DEFAULT_FAVICON);
+      upsertIconLink("shortcut icon", DEFAULT_FAVICON);
+      upsertIconLink("apple-touch-icon", DEFAULT_APPLE_ICON);
+      return;
+    }
     if (!data) return;
     const iconHref = data.faviconUrl || DEFAULT_FAVICON;
     const appleHref = data.faviconUrl || DEFAULT_APPLE_ICON;
