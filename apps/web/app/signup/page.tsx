@@ -129,19 +129,6 @@ export default function SignupPage() {
           className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#120b0e]/95 via-[#120b0e]/80 to-[#120b0e]/50"
         />
 
-        {/* Top Brand Mark */}
-        <div className="relative z-10 flex items-center gap-3">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2.5 rounded-xl bg-white/10 px-3 py-2 backdrop-blur-md transition-colors hover:bg-white/15"
-          >
-            <Logo size={26} />
-            <span className="text-sm font-semibold tracking-tight text-white">
-              Vetron POS
-            </span>
-          </Link>
-        </div>
-
         {/* Center Content */}
         <div className="relative z-10 my-auto max-w-2xl py-8">
           <motion.h2
