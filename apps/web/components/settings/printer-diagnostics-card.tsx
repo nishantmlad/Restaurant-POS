@@ -22,6 +22,21 @@ export function PrinterDiagnosticsCard() {
   const testKot = usePrintTestSlip(branchId, "kot");
   const { note, clear: clearNote, toast } = useNoteToast();
   const [host, setHost] = useState<string | null>(null);
+  const [selectedBtPrinter, setSelectedBtPrinter] = useState<string | null>(null);
+  const [hiddenPrinters, setHiddenPrinters] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      return JSON.parse(localStorage.getItem("hiddenWindowsPrinters") || "[]");
+    } catch {
+      return [];
+    }
+  });
+
+  const hidePrinter = (name: string) => {
+    const next = Array.from(new Set([...hiddenPrinters, name]));
+    setHiddenPrinters(next);
+    localStorage.setItem("hiddenWindowsPrinters", JSON.stringify(next));
+  };
   const [port, setPort] = useState<string | null>(null);
   const branch = settings?.branch;
   const [columns, setColumns] = useState<string | null>(null);
@@ -143,31 +158,50 @@ export function PrinterDiagnosticsCard() {
                       >
                         Auto (Default)
                       </Button>
-                      {data.windowsPrinters.map((wp) => {
+                      {data.windowsPrinters
+                        .filter((wp) => !hiddenPrinters.includes(wp.name))
+                        .map((wp) => {
+                        const isSelected = branch.printerName === wp.name;
                         const isReady =
                           wp.portAvailable !== false && !wp.isInError && !wp.isOffline;
                         return (
-                          <Button
-                            key={wp.name}
-                            type="button"
-                            variant={branch.printerName === wp.name ? "default" : "outline"}
-                            size="sm"
-                            className="h-7 text-[11px] px-2.5 gap-1.5"
-                            onClick={() =>
-                              save({
-                                printerName: wp.name,
-                                printerComPort: wp.port ? wp.port.replace(/:$/, "") : null,
-                              })
-                            }
-                          >
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${
-                                isReady ? "bg-emerald-500" : "bg-amber-500/70"
-                              }`}
-                            />
-                            {wp.name}
-                            {wp.port ? ` (${wp.port.replace(/:$/, "")})` : ""}
-                          </Button>
+                          <div key={wp.name} className="inline-flex items-center">
+                            <Button
+                              type="button"
+                              variant={isSelected ? "default" : "outline"}
+                              size="sm"
+                              className="h-7 text-[11px] px-2.5 gap-1.5 rounded-r-none border-r-0"
+                              onClick={() =>
+                                save({
+                                  printerName: wp.name,
+                                  printerComPort: wp.port ? wp.port.replace(/:$/, "") : null,
+                                })
+                              }
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  isReady ? "bg-emerald-500" : "bg-amber-500/70"
+                                }`}
+                              />
+                              {wp.name}
+                              {wp.port ? ` (${wp.port.replace(/:$/, "")})` : ""}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant={isSelected ? "default" : "outline"}
+                              size="sm"
+                              className="h-7 px-1.5 text-[11px] rounded-l-none text-muted-foreground hover:text-destructive"
+                              title={`Remove ${wp.name} from list`}
+                              onClick={() => {
+                                if (isSelected) {
+                                  save({ printerName: null });
+                                }
+                                hidePrinter(wp.name);
+                              }}
+                            >
+                              ×
+                            </Button>
+                          </div>
                         );
                       })}
                     </div>
@@ -211,8 +245,38 @@ export function PrinterDiagnosticsCard() {
                         {p}
                       </Button>
                     ))}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 text-[11px] px-2.5"
+                      onClick={async () => {
+                        const bt = (navigator as unknown as { bluetooth?: { requestDevice: (opts: { acceptAllDevices: boolean }) => Promise<{ id: string; name?: string }> } }).bluetooth;
+                        if (!bt) {
+                          toast.error("Web Bluetooth is not supported in this browser. Use Chrome or Edge.");
+                          return;
+                        }
+                        try {
+                          const device = await bt.requestDevice({ acceptAllDevices: true });
+                          const label = device.name || device.id;
+                          setSelectedBtPrinter(label);
+                          toast.success(`Selected Bluetooth printer: ${label}`);
+                        } catch (err) {
+                          if ((err as { name?: string })?.name !== "NotFoundError") {
+                            toast.error("Could not open Bluetooth device list.");
+                          }
+                        }
+                      }}
+                    >
+                      Select Printer
+                    </Button>
                   </div>
                 </div>
+                {selectedBtPrinter && (
+                  <p className="text-[11px] text-emerald-600 font-medium">
+                    Bluetooth printer selected: {selectedBtPrinter}
+                  </p>
+                )}
               </div>
             )}
             {branch.printerConnection === "USB" && !branch.printerHost && (

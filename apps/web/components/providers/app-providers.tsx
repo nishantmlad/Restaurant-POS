@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ConfirmDialogProvider } from "@/components/providers/confirm-dialog-provider";
 import { FaviconSync } from "@/components/providers/favicon-sync";
 import { I18nProvider } from "@/lib/i18n/context";
+import { BranchProvider } from "@/hooks/use-branch";
 import { Toaster } from "@/components/ui/sonner";
 
 // Suppress React 19 development overlay warning for next-themes inline anti-FOUC script.
@@ -38,9 +39,11 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       <I18nProvider>
         <QueryClientProvider client={queryClient}>
           <ConfirmDialogProvider>
-            <FaviconSync />
-            {children}
-            <Toaster richColors position="top-right" closeButton />
+            <BranchProvider>
+              <FaviconSync />
+              {children}
+              <Toaster richColors position="top-right" closeButton />
+            </BranchProvider>
           </ConfirmDialogProvider>
         </QueryClientProvider>
       </I18nProvider>
