@@ -220,17 +220,17 @@ export function PrinterDiagnosticsCard() {
                       onClick={async () => {
                         const bt = (navigator as unknown as { bluetooth?: { requestDevice: (opts: { acceptAllDevices: boolean }) => Promise<{ id: string; name?: string }> } }).bluetooth;
                         if (!bt) {
-                          setNote({ tone: "warn", text: "Web Bluetooth is not supported in this browser. Use Chrome or Edge on HTTPS." });
+                          toast.error("Web Bluetooth is not supported in this browser. Use Chrome or Edge on HTTPS.");
                           return;
                         }
                         try {
                           const device = await bt.requestDevice({ acceptAllDevices: true });
                           const label = device.name || device.id;
                           setSelectedBtPrinter(label);
-                          setNote({ tone: "ok", text: `Selected Bluetooth printer: ${label}` });
+                          toast.success(`Selected Bluetooth printer: ${label}`);
                         } catch (err) {
                           if ((err as { name?: string })?.name !== "NotFoundError") {
-                            setNote({ tone: "warn", text: "Could not open Bluetooth device list." });
+                            toast.error("Could not open Bluetooth device list.");
                           }
                         }
                       }}
