@@ -49,7 +49,12 @@ export function MarketingNav({ isSetup = false }: { isSetup?: boolean }) {
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <Link href="/" className="group flex items-center gap-2.5">
-          <Logo size={30} />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo.png"
+            alt="Vetron POS"
+            className="h-8 w-8 rounded-lg object-contain transition-transform duration-200 group-hover:scale-105"
+          />
           <div className="flex items-center gap-2">
             <span className="text-[15px] font-bold tracking-tight text-white">
               Vetron POS
