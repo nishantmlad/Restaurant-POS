@@ -51,14 +51,11 @@ export function MarketingNav({ isSetup = false }: { isSetup?: boolean }) {
         <Link href="/" className="group flex items-center gap-2.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/logo.png"
+            src="/vetron-logo.jpg"
             alt="Vetron POS"
-            className="h-8 w-8 rounded-lg object-contain transition-transform duration-200 group-hover:scale-105"
+            className="h-9 w-auto rounded-md bg-white px-1.5 py-0.5 object-contain transition-transform duration-200 group-hover:scale-105"
           />
           <div className="flex items-center gap-2">
-            <span className="text-[15px] font-bold tracking-tight text-white">
-              Vetron POS
-            </span>
             <span className="hidden items-center gap-1 rounded-full border border-rose-400/30 bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-rose-200 uppercase lg:inline-flex">
               <Sparkles className="size-2.5" />
               AI + Offline

@@ -62,13 +62,10 @@ export function MarketingFooter() {
             <Link href="/" className="inline-flex items-center gap-2.5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/logo.png"
+                src="/vetron-logo.jpg"
                 alt="Vetron POS"
-                className="h-8 w-8 rounded-lg object-contain"
+                className="h-10 w-auto rounded-md bg-white px-2 py-1 object-contain"
               />
-              <span className="text-base font-bold tracking-tight text-white">
-                Vetron POS
-              </span>
             </Link>
             <p className="max-w-xs text-sm leading-relaxed text-white/70">
               Offline-first restaurant POS, KDS, voice-to-order, and GST
